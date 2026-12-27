@@ -1,3 +1,4 @@
+import { cleanSongTitle, plural } from "../hooks.js";
 import { useEffect, useMemo, useState } from "react";
 import { useNav } from "../nav.jsx";
 import { usePlayer } from "../PlayerContext.jsx";
@@ -57,7 +58,7 @@ export default function LocalMusic() {
       </button>
       <div className="coll-head" style={{ paddingTop: 70 }}>
         <h1 className="coll-title">On this device</h1>
-        <div className="sub">Music stored on your phone · {songs.length} songs</div>
+        <div className="sub">Music stored on your phone · {plural(songs.length, "song")}</div>
       </div>
 
       {!isNative ? (
@@ -85,7 +86,7 @@ export default function LocalMusic() {
                     <Icon name="library" size={22} />
                   </div>
                   <div className="meta">
-                    <div className="title">{s.title}</div>
+                    <div className="title">{cleanSongTitle(s.title)}</div>
                     <div className="sub">
                       {current?.id === s.id && playing && <span className="eq" aria-hidden="true"><i /><i /><i /></span>}
                       {[s.artist, s.duration ? fmt(s.duration) : ""].filter(Boolean).join(" · ")}

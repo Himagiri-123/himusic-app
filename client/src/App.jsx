@@ -1,3 +1,4 @@
+import { cleanSongTitle } from "./hooks.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppProvider, useApp } from "./store.jsx";
 import { DownloadsProvider } from "./downloads.jsx";
@@ -32,9 +33,14 @@ const TABS = [
 
 // toast sits above the bottom bar, or at the top while the full-screen player is open
 function Toast() {
-  const { toast } = useApp();
+  const { toast, hideToast } = useApp();
   const { expanded } = usePlayer();
-  return toast ? <div className={"toast" + (expanded ? " top" : "")}>{toast}</div> : null;
+  return toast ? (
+    <div className={"toast" + (expanded ? " top" : "")} role="status" onClick={hideToast}>
+      <span>{toast}</span>
+      <button className="toast-x" aria-label="Dismiss">✕</button>
+    </div>
+  ) : null;
 }
 
 // Opens links friends send on WhatsApp: ?song=… (play a song), ?pl=… (shared playlist), ?join=… (shared playlist invite)
@@ -69,7 +75,7 @@ function IncomingLinks() {
         <h3>A friend shared a song</h3>
         <div className="share-card">
           <Cover src={song.thumbnail} size={64} />
-          <div className="meta"><div className="title">{song.title}</div><div className="sub">{song.artist}</div></div>
+          <div className="meta"><div className="title">{cleanSongTitle(song.title)}</div><div className="sub">{song.artist}</div></div>
         </div>
         <div className="modal-actions">
           <button className="link" onClick={() => setSong(null)}>Not now</button>

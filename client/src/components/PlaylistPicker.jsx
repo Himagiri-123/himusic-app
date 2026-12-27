@@ -1,3 +1,4 @@
+import { plural } from "../hooks.js";
 import { useState } from "react";
 import { useApp } from "../store.jsx";
 import Cover from "./Cover.jsx";
@@ -50,7 +51,7 @@ export default function PlaylistPicker() {
               <Cover src={p.cover || p.songs[0]?.thumbnail} size={44} icon="library" />
               <span>
                 {p.name}
-                <small className="sub"> · {p.songs.length} songs</small>
+                <small className="sub"> · {plural(p.songs.length, "song")}</small>
               </span>
             </button>
           ))}
@@ -59,7 +60,7 @@ export default function PlaylistPicker() {
               <div className="cover collab-cover" style={{ width: 44, height: 44 }}><Icon name="group" size={22} /></div>
               <span>
                 {c.name}
-                <small className="sub"> · shared · {c.songs.length} songs</small>
+                <small className="sub"> · shared · {plural(c.songs.length, "song")}</small>
               </span>
             </button>
           ))}

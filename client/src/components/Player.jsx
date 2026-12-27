@@ -3,7 +3,7 @@ import { api } from "../api";
 import { usePlayer } from "../PlayerContext.jsx";
 import { useApp } from "../store.jsx";
 import { useDownloads } from "../downloads.jsx";
-import { cleanArtist, fmt, rgb, useDominantColor } from "../hooks.js";
+import { cleanArtist, fmt, rgb, useDominantColor, cleanSongTitle } from "../hooks.js";
 import Cover from "./Cover.jsx";
 import Icon from "./Icon.jsx";
 import SleepSheet, { useSleepLeft } from "./SleepSheet.jsx";
@@ -91,7 +91,7 @@ function QueueView({ p }) {
       <div className="q-row now">
         <Cover src={current.thumbnail} size={44} />
         <div className="meta">
-          <div className="title green">{current.title}</div>
+          <div className="title green">{cleanSongTitle(current.title)}</div>
           <div className="sub">{cleanArtist(current.artist)}</div>
         </div>
       </div>
@@ -111,7 +111,7 @@ function QueueView({ p }) {
           <button className="q-main" onClick={() => p.playFromQueue(i)}>
             <Cover src={s.thumbnail} size={44} />
             <div className="meta">
-              <div className="title">{s.title}</div>
+              <div className="title">{cleanSongTitle(s.title)}</div>
               <div className="sub">{cleanArtist(s.artist)}</div>
             </div>
           </button>
@@ -159,7 +159,7 @@ export default function Player() {
       <div className="mini" style={{ background: rgb(col, 0.6, 0.55) }} onClick={p.openFull} role="button" aria-label="Open player">
         <Cover src={current.thumbnail} size={44} />
         <div className="meta">
-          <div className="title">{current.title}</div>
+          <div className="title">{cleanSongTitle(current.title)}</div>
           <div className={"sub" + (p.error ? " err" : "")}>{status}</div>
         </div>
         <button
@@ -218,7 +218,7 @@ export default function Player() {
               {p.mode === "video" ? <div className="video-space" /> : <Cover src={current.thumbnail} className="cover-big" />}
               <div className="full-info">
                 <div className="meta">
-                  <div className="title big">{current.title}</div>
+                  <div className="title big">{cleanSongTitle(current.title)}</div>
                   <div className="sub">{cleanArtist(current.artist)}</div>
                 </div>
                 <button className={"ic" + (liked ? " on" : "")} onClick={() => toggleLike(current)} aria-label="Like">

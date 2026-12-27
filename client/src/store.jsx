@@ -50,7 +50,11 @@ export function AppProvider({ children }) {
   const showToast = useCallback((m) => {
     setToast(m);
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(""), 2200);
+    toastTimer.current = setTimeout(() => setToast(""), Math.min(6000, 2200 + String(m).length * 35));
+  }, []);
+  const hideToast = useCallback(() => {
+    clearTimeout(toastTimer.current);
+    setToast("");
   }, []);
 
   const logout = useCallback(() => {
@@ -184,7 +188,7 @@ export function AppProvider({ children }) {
   return (
     <Ctx.Provider
       value={{
-        user, lib, libLoaded, menu, setMenu, picker, setPicker, editor, setEditor, toast, showToast,
+        user, lib, libLoaded, menu, setMenu, picker, setPicker, editor, setEditor, toast, showToast, hideToast,
         logout, authenticate, acceptAuth, isLiked, toggleLike, addHistory,
         collabs, upsertCollab, createCollab, joinCollab, addToCollab, removeFromCollab, leaveCollab, importOpen, setImportOpen, wrappedOpen, setWrappedOpen, refresh,
         createPlaylist, updatePlaylist, deletePlaylist, addToPlaylist, removeFromPlaylist,

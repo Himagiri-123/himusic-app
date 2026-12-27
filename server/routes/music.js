@@ -369,7 +369,7 @@ async function cached(key, ttl, fn) {
 // a tier that just failed is skipped for 3 minutes so typing stays fast
 const tierDownAt = {};
 
-// Only single songs: no jukeboxes, mashups, albums or anything longer than 8 minutes
+// Only single songs: no jukeboxes, mashups, albums or anything longer than 15 minutes (this is only for lists/radio; a song the user taps always plays)
 // (unless the user typed such a word on purpose, e.g. "jukebox")
 const MIX_WORDS = /\b(jukebox|juke box|nonstop|non-stop|non stop|mashup|mega ?mix|full album|back to back|all songs|audio jukebox|video jukebox|songs collection|hit songs collection|\d{1,3}\s*(best )?songs|top\s*\d{2,3}|playlist|live stream|24\/7)\b/i;
 export function onlySingles(results, query = "") {
@@ -377,6 +377,7 @@ export function onlySingles(results, query = "") {
   if (wantsMix) return results;
   return results.filter((r) => {
     if (MIX_WORDS.test(r.title || "")) return false;
+    if (Number(r.duration) > 900) return false; // 15 min+: hour-long jukeboxes / mixes never enter lists or the radio
     if (/\b(whatsapp status|status video|reels?|shorts?|edit)\b/i.test(r.title || "")) return false; // fan edits, not the song
     return true;
   });
@@ -883,14 +884,11 @@ async function buildHome(artist) {
   const jobs = [
     ["new", "New Telugu Releases", `new telugu songs ${year}`],
     ["telugu", "Top Telugu Songs", "top telugu songs"],
-    ["charts", "Telugu Top Charts", "telugu top 50 chart songs"],
     ["made", "Made for You", artist ? `${artist} telugu songs` : "telugu melody songs"],
     ["love", "Telugu Love Songs", "telugu love songs"],
     ["dance", "Telugu Mass & Dance", "telugu mass dance songs"],
     ["devotional", "Telugu Devotional", "telugu devotional songs"],
     ["classics", "Telugu Evergreen Hits", "telugu evergreen hit songs"],
-    ["trending", "Trending in India", "trending songs india"],
-    ["hindi", "Hindi Hits", "latest hindi songs"],
   ];
   const rows = (
     await Promise.all(
@@ -904,6 +902,10 @@ async function buildHome(artist) {
       })
     )
   ).filter(Boolean);
+  // one song, one section: later rows drop songs an earlier row already shows
+  const seenSongs = new Set();
+  for (const r of rows) r.items = r.items.filter((x) => x.id && !seenSongs.has(x.id) && seenSongs.add(x.id));
+  for (let i = rows.length - 1; i >= 0; i--) if (rows[i].items.length < 4) rows.splice(i, 1);
 
   try {
     const items = await cached("top-artists-v2", 24 * 60 * 60 * 1000, async () => {

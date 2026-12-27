@@ -1,3 +1,4 @@
+import { cleanSongTitle } from "./hooks.js";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { useApp } from "./store.jsx";
@@ -11,6 +12,10 @@ import { isNative, nativeMedia, nativePlayer, nativeStatus } from "./native.js";
 // on the WebView. NATIVE_OK is false on the website and in old APKs, which keep using the web player.
 let NATIVE_OK = false;
 const nativeProbe = nativePlayer ? nativePlayer.available().then((v) => (NATIVE_OK = v)) : Promise.resolve(false);
+// When the server cannot be reached (asleep / slow), the Android app finds the audio address ON THE PHONE:
+// "ytid://<id>" is turned into the real YouTube address by the native player (see YtResolver.java).
+const isYtId = (id) => /^[\w-]{11}$/.test(id || "");
+const phoneLink = (id, q = "normal") => ({ id, audioUrl: `ytid://${id}?k=audio&q=${q}`, videoUrl: "" });
 const withNocap = (u) => (/[?&]nocap=1/.test(u) ? u : u + (u.includes("?") ? "&" : "?") + "nocap=1");
 import { cacheGet, cachePut, fetchSong } from "./cache.js";
 
@@ -150,7 +155,7 @@ export function PlayerProvider({ children }) {
   const isActive = (e) => e.currentTarget === getEl();
   // tell the user which song failed and why, instead of silently skipping it
   const failMsg = (why, skipping) => {
-    const t = currentRef.current?.title || "This song";
+    const t = cleanSongTitle(currentRef.current?.title || "") || "This song";
     const m = `"${t}" ${why}.${skipping ? " Moving to the next song..." : ""}`;
     setError(m);
     showToast?.(m);
@@ -440,10 +445,10 @@ export function PlayerProvider({ children }) {
   };
   const mkTrack = (song, s) => ({
     id: song.id,
-    title: song.title || "",
+    title: cleanSongTitle(song.title || ""),
     artist: song.artist || "",
     artwork: song.uri ? "" : song.id ? `https://i.ytimg.com/vi/${song.id}/hqdefault.jpg` : song.thumbnail || "",
-    url: song.uri ? song.uri : withNocap(s.audioUrl), // a music file on the phone is played as it is
+    url: song.uri ? song.uri : s.audioUrl.startsWith("ytid:") ? s.audioUrl : withNocap(s.audioUrl), // a music file on the phone is played as it is
     q: song.uri ? "" : quality(),
     duration: song.duration || 0,
   });
@@ -506,7 +511,9 @@ export function PlayerProvider({ children }) {
         const r = await api.links(online, quality());
         byId = new Map((r.links || []).map((l) => [l.id, l]));
       } catch {
-        return; // keep the queue the native engine already has
+        // server unreachable: the phone looks the songs up itself
+        byId = new Map(online.filter((x) => isYtId(x.id)).map((x) => [x.id, phoneLink(x.id, quality())]));
+        if (!byId.size) return; // keep the queue the native engine already has
       }
     }
     for (const x of cands) {
@@ -614,7 +621,7 @@ export function PlayerProvider({ children }) {
     },
     skip: (d) => {
       // a song could not be played even after a retry: the native engine moved on, tell the user
-      const m = `"${d.title || "A song"}" could not be played, skipped to the next one.`;
+      const m = `"${cleanSongTitle(d.title || "") || "A song"}" could not be played, skipped to the next one.`;
       showToast?.(m);
     },
     error: (d) => {
@@ -849,6 +856,8 @@ export function PlayerProvider({ children }) {
           link = (await api.links([song], quality())).links?.[0] || null;
         } catch {}
         if (token !== loadToken.current) return;
+        // the server is asleep / unreachable: play straight from the phone's own lookup instead of the web player
+        if (!link && isYtId(song.id)) link = phoneLink(song.id, quality());
         if (link) {
           const s = { audioUrl: link.audioUrl, videoUrl: link.videoUrl, related: [] };
           streamRef.current = s;

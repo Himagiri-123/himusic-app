@@ -4,7 +4,7 @@ import { useApp } from "../store.jsx";
 import { usePlayer } from "../PlayerContext.jsx";
 import { useNav } from "../nav.jsx";
 import { useDownloads } from "../downloads.jsx";
-import { cleanArtist, rgb, useDominantColor } from "../hooks.js";
+import { cleanArtist, rgb, useDominantColor, plural } from "../hooks.js";
 import Cover from "./Cover.jsx";
 import Icon from "./Icon.jsx";
 import SongRow from "./SongRow.jsx";
@@ -171,7 +171,7 @@ export default function Collection({ view }) {
         <h1 className="coll-title">{title}</h1>
         <div className="sub">
           {kind}
-          {view.type !== "artist" || artistSongs ? ` · ${songs.length} songs` : ""}
+          {view.type !== "artist" || artistSongs ? ` · ${plural(songs.length, "song")}` : ""}
         </div>
       </div>
 

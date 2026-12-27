@@ -160,6 +160,15 @@ export default function Search() {
         </button>
       </div>
 
+      <div className="voice-langs">
+        <small>Voice:</small>
+        {[["te-IN", "తెలుగు"], ["en-IN", "English"], ["hi-IN", "हिन्दी"]].map(([v, label]) => (
+          <button key={v} className={"chip" + (settings.voiceLang === v ? " on" : "")} onClick={() => settings.set({ voiceLang: v })}>
+            {label}
+          </button>
+        ))}
+      </div>
+
       {!q.trim() && hist.length > 0 && (
         <section className="history">
           <div className="history-head">

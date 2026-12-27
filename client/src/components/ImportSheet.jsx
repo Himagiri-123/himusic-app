@@ -1,3 +1,4 @@
+import { plural } from "../hooks.js";
 import { useState } from "react";
 import { api } from "../api";
 import { useApp } from "../store.jsx";
@@ -81,7 +82,7 @@ export default function ImportSheet() {
         )}
         {s.step === "done" && (
           <div className="pad">
-            <p>Imported <b>{s.count}</b> of {s.total} songs into "{s.name}".</p>
+            <p>Imported <b>{s.count}</b> of {plural(s.total, "song")} into "{s.name}".</p>
             <div className="modal-actions"><button className="btn-green small" onClick={close}>Done</button></div>
           </div>
         )}

@@ -1,7 +1,7 @@
 import { useApp } from "../store.jsx";
 import { usePlayer } from "../PlayerContext.jsx";
 import { useDownloads } from "../downloads.jsx";
-import { cleanArtist } from "../hooks.js";
+import { cleanArtist, cleanSongTitle } from "../hooks.js";
 import Cover from "./Cover.jsx";
 import Icon from "./Icon.jsx";
 
@@ -19,7 +19,7 @@ export default function SongRow({ song, list, onRemove }) {
       <button className="song-main" onClick={() => play(song, list || [song])}>
         <Cover src={song.thumbnail} size={48} />
         <div className="meta">
-          <div className="title">{song.title}</div>
+          <div className="title">{cleanSongTitle(song.title)}</div>
           <div className="sub">
             {active && playing && <span className="eq" aria-hidden="true"><i /><i /><i /></span>}
             {saved && <span className="dl-badge" aria-label="Downloaded"><Icon name="downloaded" size={14} /></span>}
