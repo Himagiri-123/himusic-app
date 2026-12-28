@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { useApp } from "../store.jsx";
-import { cleanArtist } from "../hooks.js";
+import { cleanArtist, cleanSongTitle } from "../hooks.js";
 import Cover from "./Cover.jsx";
 import Icon from "./Icon.jsx";
 
@@ -85,7 +85,7 @@ function build(d, year) {
       <>
         <p className="w-small">Your top song</p>
         <Cover src={top.thumbnail} size={200} className="pop-in" />
-        <h2 className="w-title">{top.title}</h2>
+        <h2 className="w-title">{cleanSongTitle(top.title)}</h2>
         <p className="w-small">{cleanArtist(top.artist)} · {top.plays} plays</p>
       </>
     );
@@ -105,7 +105,7 @@ function build(d, year) {
         {d.topSongs.map((s, k) => (
           <li key={s.id} style={{ animationDelay: k * 0.18 + "s" }}>
             <b>{k + 1}</b>
-            <span>{s.title}<small>{cleanArtist(s.artist)}</small></span>
+            <span>{cleanSongTitle(s.title)}<small>{cleanArtist(s.artist)}</small></span>
           </li>
         ))}
       </ol>

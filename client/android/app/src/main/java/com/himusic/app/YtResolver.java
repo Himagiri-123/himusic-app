@@ -56,7 +56,12 @@ public final class YtResolver {
 
     /** the song id if this is one of our own /audio/<id> addresses, else null (local files, other hosts) */
     public static String idOf(Uri u) {
-        if (u == null || u.getPath() == null) return null;
+        if (u == null) return null;
+        if ("ytid".equals(u.getScheme())) { // ytid://<id>?k=audio&q=normal: made by the page when the server is unreachable
+            String id = u.getAuthority();
+            return id != null && id.matches("[\\w-]{6,15}") ? id : null;
+        }
+        if (u.getPath() == null) return null;
         if (!"audio".equals(u.getQueryParameter("k"))) return null;
         Matcher m = SERVER_AUDIO.matcher(u.getPath());
         return m.matches() ? m.group(1) : null;

@@ -1,9 +1,23 @@
+import { plural } from "../hooks.js";
 import { useApp } from "../store.jsx";
 import { useState } from "react";
 import { useNav } from "../nav.jsx";
 import { useDownloads } from "../downloads.jsx";
 import Cover from "./Cover.jsx";
 import Icon from "./Icon.jsx";
+
+// playlists without a cover get a colour gradient + the first letter, never an empty grey box
+const GRADS = [["#ff5f6d", "#ffc371"], ["#36d1dc", "#5b86e5"], ["#7f00ff", "#e100ff"], ["#11998e", "#38ef7d"], ["#fc466b", "#3f5efb"], ["#f7971e", "#ffb347"]];
+function PlaylistCover({ name = "", src, size }) {
+  if (src) return <Cover src={src} size={size} icon="library" />;
+  const h = [...name].reduce((a, c) => a + c.charCodeAt(0), 0);
+  const [c1, c2] = GRADS[h % GRADS.length];
+  return (
+    <div className="cover pl-cover" style={{ width: size, height: size, background: `linear-gradient(135deg, ${c1}, ${c2})` }}>
+      <span>{(name.trim()[0] || "♪").toUpperCase()}</span>
+    </div>
+  );
+}
 
 export default function Library() {
   const { lib, setEditor, user, collabs, createCollab, setImportOpen, setWrappedOpen, showToast } = useApp();
@@ -41,7 +55,7 @@ export default function Library() {
           </div>
           <div className="meta">
             <div className="title">Liked Songs</div>
-            <div className="sub">Playlist · {lib.liked.length} songs</div>
+            <div className="sub">Playlist · {plural(lib.liked.length, "song")}</div>
           </div>
         </button>
 
@@ -49,7 +63,7 @@ export default function Library() {
           <Cover src={lib.history[0]?.thumbnail} size={56} icon="library" />
           <div className="meta">
             <div className="title">Recently played</div>
-            <div className="sub">History · {lib.history.length} songs</div>
+            <div className="sub">History · {plural(lib.history.length, "song")}</div>
           </div>
         </button>
 
@@ -69,16 +83,16 @@ export default function Library() {
           </div>
           <div className="meta">
             <div className="title">Downloaded</div>
-            <div className="sub">Offline · {dl.items.length} songs · {(dl.bytes / 1048576).toFixed(0)} MB</div>
+            <div className="sub">Offline · {plural(dl.items.length, "downloaded song")} · {(dl.bytes / 1048576).toFixed(0)} MB</div>
           </div>
         </button>
 
         {lib.playlists.map((p) => (
           <button key={p._id} className="lib-row" onClick={() => nav.push({ type: "playlist", id: p._id })}>
-            <Cover src={p.cover || p.songs[0]?.thumbnail} size={56} icon="library" />
+            <PlaylistCover name={p.name} src={p.cover || p.songs[0]?.thumbnail} size={56} />
             <div className="meta">
               <div className="title">{p.name}</div>
-              <div className="sub">Playlist · {p.songs.length} songs</div>
+              <div className="sub">Playlist · {plural(p.songs.length, "song")}</div>
             </div>
           </button>
         ))}
@@ -88,7 +102,7 @@ export default function Library() {
             <div className="cover collab-cover" style={{ width: 56, height: 56 }}><Icon name="group" size={26} /></div>
             <div className="meta">
               <div className="title">{c.name}</div>
-              <div className="sub">Shared · {c.members.length} people · {c.songs.length} songs</div>
+              <div className="sub">Shared · {plural(c.members.length, "person").replace("persons","people")} · {plural(c.songs.length, "song")}</div>
             </div>
           </button>
         ))}
@@ -114,16 +128,6 @@ export default function Library() {
           <div className="meta">
             <div className="title">Your HiMusic Wrapped</div>
             <div className="sub">Your year in music</div>
-          </div>
-        </button>
-
-        <button className="lib-row" onClick={() => setEditor({})}>
-          <div className="cover add-cover" style={{ width: 56, height: 56 }}>
-            <Icon name="plus" size={28} />
-          </div>
-          <div className="meta">
-            <div className="title">Create playlist</div>
-            <div className="sub">Give it a name and a photo</div>
           </div>
         </button>
       </div>

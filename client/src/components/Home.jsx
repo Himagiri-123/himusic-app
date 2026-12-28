@@ -6,7 +6,7 @@ import { usePlayer } from "../PlayerContext.jsx";
 import { useNav } from "../nav.jsx";
 import { useSettings } from "../settings.jsx";
 import { useDownloads } from "../downloads.jsx";
-import { cleanArtist, greeting, rgb, useDominantColor, useOnline } from "../hooks.js";
+import { cleanArtist, greeting, rgb, useDominantColor, useOnline, cleanSongTitle, plural } from "../hooks.js";
 import Cover from "./Cover.jsx";
 import Icon from "./Icon.jsx";
 import Shelf from "./Shelf.jsx";
@@ -80,6 +80,18 @@ export default function Home() {
     return out;
   }, [lib.history, lib.liked, rows, settings.offlineOnly, dl.songs]);
 
+  // the same song never shows up in two sections (e.g. New Releases and Top Songs)
+  const shown = useMemo(() => {
+    const seenIds = new Set();
+    return rows
+      .map((r) => {
+        if (r.type !== "songs") return r;
+        const items = r.items.filter((x) => x?.id && !seenIds.has(x.id) && seenIds.add(x.id));
+        return { ...r, items };
+      })
+      .filter((r) => r.type !== "songs" || r.items.length >= 3);
+  }, [rows]);
+
   const accent = useDominantColor((current || lib.history[0])?.thumbnail, "home");
 
   return (
@@ -87,7 +99,10 @@ export default function Home() {
       <div className="page-grad" style={{ background: `linear-gradient(180deg, ${rgb(accent, 0.8, 0.75)} 0%, var(--bg) 340px)` }} />
       <header className="page-head">
         <h1 className="greet"><img className="greet-logo" src="/logo.png" alt="HiMusic" width="34" height="34" />{greeting()}</h1>
-        <div className="head-actions">
+        <div className="head-actions head-icons">
+          <button className="gear" onClick={() => settings.setOpen(true)} aria-label="Settings">
+            <Icon name="settings" size={22} />
+          </button>
           <button className="avatar" onClick={() => setMenuOpen((o) => !o)} aria-label="Account">
             {(user?.name || "U").trim()[0].toUpperCase()}
             {apkUpd.available && <i className="upd-dot" />}
@@ -112,7 +127,7 @@ export default function Home() {
         {quick.map((s) => (
           <button key={s.id} className={"quick-tile" + (current?.id === s.id ? " active" : "")} onClick={() => play(s, quick)}>
             <Cover src={s.thumbnail} size={56} />
-            <span>{s.title}</span>
+            <span>{cleanSongTitle(s.title)}</span>
           </button>
         ))}
       </div>
@@ -120,11 +135,11 @@ export default function Home() {
       {settings.offlineOnly && (
         <div className="offline-banner">
           <Icon name="downloaded" size={18} />
-          <span>Offline mode — only your {dl.items.length} downloaded songs. <button className="link" onClick={() => settings.set({ offlineOnly: false })}>Go online</button></span>
+          <span>Offline mode — only your {plural(dl.items.length, "downloaded song")}. <button className="link" onClick={() => settings.set({ offlineOnly: false })}>Go online</button></span>
         </div>
       )}
       {settings.offlineOnly && dl.songs.length > 6 && <Shelf title="Downloaded songs" items={dl.songs.slice(6)} type="songs" />}
-      {(settings.offlineOnly ? [] : rows).map((r) => (
+      {(settings.offlineOnly ? [] : shown).map((r) => (
         <Shelf key={r.id} title={r.title} items={r.items} type={r.type} />
       ))}
 

@@ -5,6 +5,7 @@ import { registerSW } from "virtual:pwa-register";
 import App from "./App.jsx";
 import { isNative } from "./native.js";
 import { API_BASE } from "./api.js";
+import "@fontsource-variable/inter";
 import "./styles.css";
 
 // Wake the (free) server early so the first song does not wait for a cold start.

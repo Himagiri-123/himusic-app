@@ -1,3 +1,4 @@
+import { plural } from "../hooks.js";
 import { useEffect, useState } from "react";
 import { useApp } from "../store.jsx";
 import { usePlayer } from "../PlayerContext.jsx";
@@ -123,7 +124,7 @@ export default function Settings() {
 
           <Row
             title="Smart cache"
-            hint={`Songs you play are kept on this phone, so replays start instantly and use no data. Using ${(usage.bytes / 1048576).toFixed(0)} MB (${usage.count} songs); the oldest are removed automatically.`}
+            hint={`Songs you play are kept on this phone, so replays start instantly and use no data. Using ${(usage.bytes / 1048576).toFixed(0)} MB (${plural(usage.count, "song")}); the oldest are removed automatically.`}
           >
             <Switch on={s.cacheOn} onChange={(v) => s.set({ cacheOn: v })} label="Smart cache" />
           </Row>

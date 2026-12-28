@@ -1,7 +1,7 @@
 import { useApp } from "../store.jsx";
 import { usePlayer } from "../PlayerContext.jsx";
 import { useDownloads } from "../downloads.jsx";
-import { cleanArtist } from "../hooks.js";
+import { cleanArtist, cleanSongTitle } from "../hooks.js";
 import Cover from "./Cover.jsx";
 import Icon from "./Icon.jsx";
 import { copyText, openWhatsApp, songLink } from "../share.js";
@@ -36,7 +36,7 @@ export default function SongMenu() {
         <div className="sheet-head">
           <Cover src={song.thumbnail} size={52} />
           <div className="meta">
-            <div className="title">{song.title}</div>
+            <div className="title">{cleanSongTitle(song.title)}</div>
             <div className="sub">{cleanArtist(song.artist)}</div>
           </div>
         </div>

@@ -102,3 +102,23 @@ export async function fileToCover(file, size = 320) {
   cv.getContext("2d").drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, size, size);
   return cv.toDataURL("image/jpeg", 0.82);
 }
+
+/* ---------- song titles ---------- */
+// "Full Video: Chikiri Chikiri (Telugu) | Peddi | Ram Charan | AR Rahman [Official Video]" -> "Chikiri Chikiri"
+const JUNK = /\b(official|music video|full video song|full video|full song|video song|lyrical video|lyrical|lyric video|lyrics?|audio song|audio|video|hd|4k|8k|hq|telugu)\b/gi;
+export function cleanSongTitle(raw) {
+  const original = String(raw || "").trim();
+  if (!original) return "";
+  let t = original.replace(/\([^)]*\)|\[[^\]]*\]|\{[^}]*\}/g, " "); // (Telugu) [Official Video]
+  const parts = t
+    .split(/\s*[|~]\s*|\s+[-–—]\s+/) // | ~ " - " " – " " — "
+    .map((p) => p.replace(JUNK, " ").replace(/^[\s:;,.\-–—]+|[\s:;,.\-–—]+$/g, "").replace(/\s{2,}/g, " ").trim())
+    .filter((p) => p.length > 1);
+  let main = parts[0] || "";
+  // "Full Video: Song Name" -> text after a junk prefix colon was already stripped by JUNK; handle "Prefix: Title" shapes
+  if (!main) main = original.split(/\s*[|\-–—]\s*/)[0].trim();
+  return main || original;
+}
+
+// "1 song" / "2 songs"
+export const plural = (n, word) => `${n} ${word}${Number(n) === 1 ? "" : "s"}`;

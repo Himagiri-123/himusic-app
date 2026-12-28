@@ -1,6 +1,6 @@
 import { usePlayer } from "../PlayerContext.jsx";
 import { useNav } from "../nav.jsx";
-import { cleanArtist } from "../hooks.js";
+import { cleanArtist, cleanSongTitle } from "../hooks.js";
 import Cover from "./Cover.jsx";
 
 // Horizontal scrolling row: songs (square covers) or artists (round photos)
@@ -22,7 +22,7 @@ export default function Shelf({ title, items, type = "songs" }) {
           ) : (
             <button key={it.id} className={"card" + (current?.id === it.id ? " active" : "")} onClick={() => play(it, items)}>
               <Cover src={it.thumbnail} />
-              <div className="card-title">{it.title}</div>
+              <div className="card-title">{type === "songs" ? cleanSongTitle(it.title) : it.title}</div>
               <div className="card-sub">{cleanArtist(it.artist)}</div>
             </button>
           )

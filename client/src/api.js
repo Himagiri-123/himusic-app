@@ -1,6 +1,6 @@
 const BASE = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/$/, "");
 
-async function request(path, { method = "GET", body } = {}) {
+async function request(path, { method = "GET", body, timeout = 25000, retry } = {}) {
   // "Offline only" mode: the app makes no network calls at all (login/logout excluded)
   if (typeof window !== "undefined" && window.__hmOffline && !path.startsWith("/api/auth")) {
     const err = new Error("Offline mode is on");
@@ -9,14 +9,32 @@ async function request(path, { method = "GET", body } = {}) {
     throw err;
   }
   const token = localStorage.getItem("hm_token");
-  const res = await fetch(BASE + path, {
-    method,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  // a sleeping free server can take 30 s+ to wake: give up quickly, retry once (GET only), and keep the UI responsive
+  const attempt = async () => {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), timeout);
+    try {
+      return await fetch(BASE + path, {
+        method,
+        signal: ctl.signal,
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  let res;
+  try {
+    res = await attempt();
+  } catch (e) {
+    if (!(retry ?? method === "GET")) throw e;
+    await new Promise((r) => setTimeout(r, 1200));
+    res = await attempt();
+  }
   let data = {};
   try {
     data = await res.json();
@@ -53,12 +71,15 @@ export const api = {
     request("/api/music/links", {
       method: "POST",
       body: { q, songs: songs.map((s) => ({ id: s.id, title: s.title || "", artist: s.artist || "", duration: Math.round(s.duration || 0) })) },
+      timeout: 6000,
+      retry: false,
     }),
   related: (song, exclude = [], anchor = {}) =>
     request(
       `/api/music/related?title=${enc(song.title || "")}&artist=${enc(song.artist || "")}&exclude=${enc(exclude.slice(-40).join(","))}` +
         (anchor.mood ? `&mood=${enc(anchor.mood)}` : "") +
-        (anchor.lang ? `&lang=${enc(anchor.lang)}` : "")
+        (anchor.lang ? `&lang=${enc(anchor.lang)}` : ""),
+      { timeout: 8000, retry: false }
     ),
   lyrics: (s) =>
     request(`/api/music/lyrics?title=${enc(s.title || "")}&artist=${enc(s.artist || "")}&duration=${Math.round(s.duration || 0)}`),
