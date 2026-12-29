@@ -103,3 +103,14 @@ export async function getApp() {
   return appPromise;
 }
 export { connectDb };
+
+export default async function handler(req, res) {
+  try {
+    const appInstance = await getApp();
+    return appInstance(req, res);
+  } catch (e) {
+    res.statusCode = 500;
+    res.setHeader("Content-Type", "application/json");
+    res.end(JSON.stringify({ error: String(e.message || e) }));
+  }
+}
