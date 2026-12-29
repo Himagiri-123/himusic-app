@@ -45,7 +45,7 @@ export default function Diagnostics({ onClose }) {
       t = Date.now();
       let stream;
       try {
-        const token = localStorage.getItem("hm_token");
+        const token = localStorage.getItem("hm_token") || localStorage.getItem("hm_guest_token");
         const r = await withTimeout(
           fetch(`${API_BASE}/api/music/stream/${id}?q=normal`, { headers: token ? { Authorization: `Bearer ${token}` } : {} }),
           40000,

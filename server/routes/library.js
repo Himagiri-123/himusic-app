@@ -1,9 +1,9 @@
 import { Router } from "express";
-import auth from "../middleware/auth.js";
+import auth, { noGuest } from "../middleware/auth.js";
 import User from "../models/User.js";
 
 const router = Router();
-router.use(auth);
+router.use(auth, noGuest);
 
 const clean = (s) => ({
   id: s.id,
@@ -16,6 +16,32 @@ const clean = (s) => ({
 router.get("/", async (req, res) => {
   const u = await User.findById(req.userId);
   if (!u) return res.status(404).json({ error: "User not found" });
+  res.json({ liked: u.liked, history: u.history, playlists: u.playlists });
+});
+
+// Merge a device's local library into the account (used on Google sign-in and to catch up after being offline).
+// Nothing is ever removed: songs and playlists are only added.
+const validCover2 = (c) => typeof c === "string" && (c === "" || (c.startsWith("data:image/") && c.length < 300000));
+router.post("/merge", async (req, res) => {
+  const b = req.body || {};
+  const list = (a, n) => (Array.isArray(a) ? a : []).slice(0, n).map(clean).filter((s) => s.id);
+  const u = await User.findById(req.userId);
+  if (!u) return res.status(404).json({ error: "User not found" });
+  const have = new Set(u.liked.map((s) => s.id));
+  u.liked = [...list(b.liked, 2000).filter((s) => !have.has(s.id)), ...u.liked];
+  const seen = new Set();
+  u.history = [...list(b.history, 50), ...u.history].filter((s) => !seen.has(s.id) && seen.add(s.id)).slice(0, 50);
+  for (const lp of (Array.isArray(b.playlists) ? b.playlists : []).slice(0, 100)) {
+    const name = String(lp?.name || "").trim().slice(0, 80);
+    if (!name) continue;
+    let p = u.playlists.find((x) => x.name.toLowerCase() === name.toLowerCase());
+    if (!p) {
+      u.playlists.push({ name, cover: validCover2(lp.cover) ? lp.cover : "", songs: [] });
+      p = u.playlists[u.playlists.length - 1];
+    }
+    for (const s of list(lp.songs, 1000)) if (!p.songs.some((x) => x.id === s.id)) p.songs.push(s);
+  }
+  await u.save();
   res.json({ liked: u.liked, history: u.history, playlists: u.playlists });
 });
 

@@ -1,6 +1,7 @@
 const BASE = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/$/, "");
 
-async function request(path, { method = "GET", body, timeout = 25000, retry } = {}) {
+async function request(path, opts = {}) {
+  const { method = "GET", body, timeout = 25000, retry } = opts;
   // "Offline only" mode: the app makes no network calls at all (login/logout excluded)
   if (typeof window !== "undefined" && window.__hmOffline && !path.startsWith("/api/auth")) {
     const err = new Error("Offline mode is on");
@@ -8,7 +9,9 @@ async function request(path, { method = "GET", body, timeout = 25000, retry } = 
     err.offline = true;
     throw err;
   }
-  const token = localStorage.getItem("hm_token");
+  let token = localStorage.getItem("hm_token");
+  const isAccount = !!token;
+  if (!token && !path.startsWith("/api/auth/")) token = await ensureGuest().catch(() => null);
   // a sleeping free server can take 30 s+ to wake: give up quickly, retry once (GET only), and keep the UI responsive
   const attempt = async () => {
     const ctl = new AbortController();
@@ -40,7 +43,14 @@ async function request(path, { method = "GET", body, timeout = 25000, retry } = 
     data = await res.json();
   } catch {}
   if (!res.ok) {
-    if (res.status === 401 && token && !path.startsWith("/api/auth/")) window.dispatchEvent(new Event("hm-unauthorized"));
+    if (res.status === 401 && !path.startsWith("/api/auth/")) {
+      if (isAccount) window.dispatchEvent(new Event("hm-unauthorized"));
+      else if (!opts._retried) {
+        // expired/invalid guest token: get a fresh one and try once more
+        try { localStorage.removeItem("hm_guest_token"); } catch {}
+        return request(path, { method, body, timeout, retry, _retried: true });
+      }
+    }
     const err = new Error(data.error || "Request failed");
     err.status = res.status;
     err.retryAfter = data.retryAfter;
@@ -49,10 +59,30 @@ async function request(path, { method = "GET", body, timeout = 25000, retry } = 
   return data;
 }
 
+// Guest mode: an anonymous token (no email, no password) so the music API works without an account
+let guestPromise = null;
+export function ensureGuest() {
+  try {
+    const t = localStorage.getItem("hm_guest_token");
+    if (t) return Promise.resolve(t);
+  } catch {}
+  if (!guestPromise) {
+    guestPromise = request("/api/auth/guest", { method: "POST", timeout: 8000, retry: false })
+      .then((d) => {
+        try { localStorage.setItem("hm_guest_token", d.token); } catch {}
+        return d.token;
+      })
+      .finally(() => { guestPromise = null; });
+  }
+  return guestPromise;
+}
+
 export const API_BASE = BASE;
 const enc = encodeURIComponent;
 
 export const api = {
+  google: (idToken) => request("/api/auth/google", { method: "POST", body: { idToken }, timeout: 15000, retry: false }),
+  mergeLibrary: (lib) => request("/api/library/merge", { method: "POST", body: lib, timeout: 20000, retry: false }),
   register: (b) => request("/api/auth/register", { method: "POST", body: b }),
   login: (b) => request("/api/auth/login", { method: "POST", body: b }),
   verify: (b) => request("/api/auth/verify", { method: "POST", body: b }),

@@ -6,7 +6,7 @@ import Icon from "./Icon.jsx";
 
 // Paste a YouTube or Spotify playlist link -> becomes a HiMusic playlist
 export default function ImportSheet() {
-  const { importOpen, setImportOpen, refresh, showToast } = useApp();
+  const { importOpen, setImportOpen, createPlaylist, bulkAddToPlaylist, showToast } = useApp();
   const [url, setUrl] = useState("");
   const [state, setState] = useState({ step: "idle" }); // idle | reading | matching | done | error
   if (!importOpen) return null;
@@ -46,10 +46,9 @@ export default function ImportSheet() {
         songs = out.filter(Boolean);
       }
       if (!songs.length) throw new Error("No songs could be imported");
-      const created = await api.createPlaylist(pre.name.slice(0, 80), "");
-      const pid = created.playlists[created.playlists.length - 1]._id;
-      for (let k = 0; k < songs.length; k += 100) await api.bulkAdd(pid, songs.slice(k, k + 100));
-      await refresh();
+      const made = await createPlaylist(pre.name.slice(0, 80), "");
+      if (!made?._id) throw new Error("Couldn't create the playlist");
+      await bulkAddToPlaylist(made._id, songs);
       setState({ step: "done", name: pre.name, count: songs.length, total: pre.tracks.length });
       showToast("Playlist imported");
     } catch (err) {

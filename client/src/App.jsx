@@ -12,7 +12,6 @@ import UpdatePrompt from "./components/UpdatePrompt.jsx";
 import { PlayerProvider, usePlayer } from "./PlayerContext.jsx";
 import { NavCtx } from "./nav.jsx";
 import { pushEntry, goBack, popAll } from "./historyStack.js";
-import Auth from "./components/Auth.jsx";
 import Home from "./components/Home.jsx";
 import Search from "./components/Search.jsx";
 import Library from "./components/Library.jsx";
@@ -165,8 +164,7 @@ function Main() {
 }
 
 function Shell() {
-  const { user } = useApp();
-  return user ? <Main /> : <Auth />;
+  return <Main />;
 }
 
 export default function App() {

@@ -10,7 +10,7 @@ const STEP = 5200; // ms per slide
 
 // Spotify-Wrapped-style story: tap right/left to move, auto-advances
 export default function Wrapped() {
-  const { wrappedOpen, setWrappedOpen } = useApp();
+  const { wrappedOpen, setWrappedOpen, user } = useApp();
   const [data, setData] = useState(null);
   const [err, setErr] = useState("");
   const [i, setI] = useState(0);
@@ -22,6 +22,10 @@ export default function Wrapped() {
     setData(null);
     setErr("");
     setI(0);
+    if (!user) {
+      setErr("Sign in with Google (Settings) to see your Wrapped");
+      return;
+    }
     api.wrapped(year).then(setData).catch((e) => setErr(e.message));
   }, [wrappedOpen, year]);
 

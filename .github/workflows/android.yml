@@ -16,6 +16,7 @@ jobs:
       API_URL: ${{ vars.API_URL }}
       CAP_SERVER_URL: ${{ vars.APP_URL }}
       VITE_API_URL: ${{ vars.API_URL }}
+      VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
     steps:
       - uses: actions/checkout@v4
 

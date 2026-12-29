@@ -104,19 +104,25 @@ export default function Home() {
             <Icon name="settings" size={22} />
           </button>
           <button className="avatar" onClick={() => setMenuOpen((o) => !o)} aria-label="Account">
-            {(user?.name || "U").trim()[0].toUpperCase()}
+            {user?.picture ? <img className="avatar-img" src={user.picture} alt="" referrerPolicy="no-referrer" /> : (user?.name || "G").trim()[0].toUpperCase()}
             {apkUpd.available && <i className="upd-dot" />}
           </button>
           {menuOpen && (
             <div className="pop" onClick={() => setMenuOpen(false)}>
-              <div className="pop-name">{user?.name}</div>
-              <div className="pop-sub">{user?.email}</div>
+              <div className="pop-name">{user ? user.name : "Guest"}</div>
+              <div className="pop-sub">{user ? "Synced with Google" : "Saved on this device"}</div>
               <button className="pop-btn" onClick={() => settings.setOpen(true)}>
                 <Icon name="settings" size={18} /> Settings
               </button>
-              <button className="pop-btn" onClick={logout}>
-                <Icon name="logout" size={18} /> Log out
-              </button>
+              {user ? (
+                <button className="pop-btn" onClick={logout}>
+                  <Icon name="logout" size={18} /> Log out
+                </button>
+              ) : (
+                <button className="pop-btn" onClick={() => settings.setOpen(true)}>
+                  <Icon name="user" size={18} /> Sign in with Google
+                </button>
+              )}
             </div>
           )}
         </div>

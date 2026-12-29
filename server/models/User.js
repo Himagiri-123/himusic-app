@@ -23,7 +23,9 @@ const userSchema = new mongoose.Schema(
     email: { type: String, required: true, unique: true, lowercase: true },
     // canonical email (gmail dots/+tags removed) so one inbox can't make many accounts
     emailKey: { type: String, unique: true, sparse: true },
-    password: { type: String, required: true },
+    password: { type: String, default: "" }, // empty for Google accounts
+    googleId: { type: String, unique: true, sparse: true },
+    picture: { type: String, default: "" },
     liked: [songSchema],
     history: [songSchema],
     playlists: [playlistSchema],

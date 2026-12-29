@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(MediaControlsPlugin.class);
         registerPlugin(ApkInstallerPlugin.class);
         registerPlugin(LocalMusicPlugin.class);
+        registerPlugin(GoogleAuthPlugin.class);
         super.onCreate(savedInstanceState);
         WebView wv = getBridge().getWebView();
         if (wv != null) {

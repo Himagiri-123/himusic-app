@@ -9,6 +9,7 @@ import musicRoutes from "./routes/music.js";
 import libraryRoutes from "./routes/library.js";
 import socialRoutes from "./routes/social.js";
 import auth from "./middleware/auth.js";
+import { guestRouter, googleRouter } from "./routes/google.js";
 
 const app = express();
 app.set("trust proxy", 1); // Render sits behind a proxy; needed for correct client IPs (rate limits)
@@ -89,7 +90,8 @@ export async function getApp() {
     if (secret.length < 24) console.warn("WARNING: JWT_SECRET is short; use 32+ random characters.");
     // routes that need the database wait for the (cached) connection; the music search / links do not
     const withDb = (req, res, next) => connectDb().then(() => next(), (e) => res.status(503).json({ error: "Database unavailable: " + e.message }));
-    app.use("/api/auth", withDb, await realAuthRouter());
+    app.use("/api/auth", guestRouter()); // no database needed
+    app.use("/api/auth", withDb, googleRouter(), await realAuthRouter());
     app.use("/api/music", musicGate, musicRoutes);
     app.use("/api/library", withDb, libraryRoutes);
     app.use("/api/social", withDb, socialRoutes);
@@ -101,14 +103,3 @@ export async function getApp() {
   return appPromise;
 }
 export { connectDb };
-
-export default async function handler(req, res) {
-  try {
-    const appInstance = await getApp();
-    return appInstance(req, res);
-  } catch (e) {
-    res.statusCode = 500;
-    res.setHeader("Content-Type", "application/json");
-    res.end(JSON.stringify({ error: String(e.message || e) }));
-  }
-}

@@ -8,6 +8,8 @@ import { playlistInfo } from "../ytdlp.js";
 
 const router = Router();
 router.use(auth);
+// guests (no account) may only read; creating / joining / sharing needs a Google account
+router.use((req, res, next) => (req.isGuest ? (req.method === "GET" && req.path === "/collab" ? res.json({ collabs: [] }) : req.method === "GET" && req.path.startsWith("/share/") ? next() : res.status(403).json({ error: "Sign in with Google to use this" })) : next()));
 
 const clean = (s) => ({ id: String(s.id || ""), title: String(s.title || "").slice(0, 200), artist: String(s.artist || "").slice(0, 120), thumbnail: String(s.thumbnail || "").slice(0, 300), duration: Number(s.duration) || 0 });
 const code = () => crypto.randomBytes(6).toString("base64url").replace(/[-_]/g, "x").slice(0, 8);

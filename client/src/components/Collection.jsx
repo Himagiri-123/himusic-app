@@ -12,7 +12,7 @@ import { joinLink, openWhatsApp, playlistLink } from "../share.js";
 
 // One screen for: Liked Songs, Recently played, a playlist, or an artist page
 export default function Collection({ view }) {
-  const { lib, setEditor, deletePlaylist, removeFromPlaylist, collabs, upsertCollab, removeFromCollab, leaveCollab, createPlaylist, refresh, showToast } = useApp();
+  const { lib, setEditor, deletePlaylist, removeFromPlaylist, collabs, upsertCollab, removeFromCollab, leaveCollab, createPlaylist, bulkAddToPlaylist, refresh, showToast } = useApp();
   const { playAll } = usePlayer();
   const nav = useNav();
   const dl = useDownloads();
@@ -129,8 +129,7 @@ export default function Collection({ view }) {
   const saveShared = async () => {
     try {
       const p = await createPlaylist(shared.name);
-      await api.bulkAdd(p._id, shared.songs);
-      await refresh();
+      await bulkAddToPlaylist(p._id, shared.songs);
       showToast("Saved to your library");
     } catch (e) {
       showToast(e.message);

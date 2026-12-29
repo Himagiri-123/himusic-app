@@ -39,7 +39,13 @@ const KIND = { wifi: "Wi-Fi", cellular: "mobile data", saver: "Data Saver is on"
 
 export default function Settings() {
   const s = useSettings();
-  const { user, logout, setWrappedOpen, setImportOpen } = useApp();
+  const { user, logout, signInWithGoogle, signOutAccount, setWrappedOpen, setImportOpen } = useApp();
+  const [busy, setBusy] = useState(false);
+  const google = async () => {
+    if (busy) return;
+    setBusy(true);
+    try { await signInWithGoogle(); } finally { setBusy(false); }
+  };
   const p = usePlayer();
   const dl = useDownloads();
   const [diag, setDiag] = useState(false);
@@ -101,6 +107,30 @@ export default function Settings() {
         <div className="sheet-top">
           <h3 className="sheet-title">Settings</h3>
           <button className="ic" onClick={close} aria-label="Close"><Icon name="close" size={22} /></button>
+        </div>
+        <div className="acct-card">
+          {user ? (
+            <>
+              <div className="acct-row">
+                {user.picture ? <img className="acct-pic" src={user.picture} alt="" referrerPolicy="no-referrer" /> : <div className="acct-pic acct-ph">{(user.name || "U").trim()[0].toUpperCase()}</div>}
+                <div className="acct-txt">
+                  <div className="acct-title">{user.name}</div>
+                  <div className="acct-sub">Synced with Google</div>
+                </div>
+              </div>
+              <div className="acct-actions">
+                <button className="acct-btn" onClick={google} disabled={busy}>Switch account</button>
+                <button className="acct-btn ghost" onClick={() => { signOutAccount(); }}>Log out</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="acct-title">Sign in with Google</div>
+              <div className="acct-sub">Sync your playlists and liked songs across devices</div>
+              <div className="acct-guest">Guest mode · Saved on this device</div>
+              <button className="acct-btn primary" onClick={google} disabled={busy}>{busy ? "Opening Google..." : "Continue with Google"}</button>
+            </>
+          )}
         </div>
         <div className="sheet-scroll big">
           <Row title="Theme" hint="Dark, Light, or follow your phone.">
@@ -212,9 +242,6 @@ export default function Settings() {
           )}
           {updMsg && <p className="sub small set-version">{updMsg}</p>}
           <p className="sub small set-version">{isNative ? `HiMusic Android app v${appVer || "..."}` : `HiMusic v${__APP_VERSION__}`}</p>
-          <button className="sheet-item danger" onClick={() => { close(); logout(); }}>
-            <Icon name="logout" size={24} /> <span>Log out {user?.email ? `(${user.email})` : ""}</span>
-          </button>
         </div>
       </div>
       {diag && (

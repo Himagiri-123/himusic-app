@@ -77,3 +77,6 @@ export async function installedVersion() {
     return null;
   }
 }
+
+// Google Sign-In (Android native plugin; the website uses Google Identity Services instead)
+export const GoogleAuth = isNative ? registerPlugin("GoogleAuth") : null;
