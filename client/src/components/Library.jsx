@@ -5,6 +5,7 @@ import { useNav } from "../nav.jsx";
 import { useDownloads } from "../downloads.jsx";
 import Cover from "./Cover.jsx";
 import Icon from "./Icon.jsx";
+import { isDirty } from "../localLib.js";
 
 // playlists without a cover get a colour gradient + the first letter, never an empty grey box
 const GRADS = [["#ff5f6d", "#ffc371"], ["#36d1dc", "#5b86e5"], ["#7f00ff", "#e100ff"], ["#11998e", "#38ef7d"], ["#fc466b", "#3f5efb"], ["#f7971e", "#ffb347"]];
@@ -40,13 +41,18 @@ export default function Library() {
     <div className="page">
       <header className="page-head">
         <div className="head-left">
-          <div className="avatar small">{(user?.name || "U").trim()[0].toUpperCase()}</div>
+          <div className="avatar small">{user?.picture ? <img className="avatar-img" src={user.picture} alt="" referrerPolicy="no-referrer" /> : (user?.name || "G").trim()[0].toUpperCase()}</div>
           <h1>Your Library</h1>
         </div>
         <button className="ic big" onClick={() => setEditor({})} aria-label="Create playlist">
           <Icon name="plus" size={28} />
         </button>
       </header>
+
+      <div className={"sync-pill" + (user ? (isDirty(user.id) ? " wait" : " ok") : "")}>
+        <Icon name={user ? "downloaded" : "library"} size={16} />
+        <span>{user ? (isDirty(user.id) ? "Saved here · waiting to sync" : "Synced with Google") : "Saved on this device · Guest"}</span>
+      </div>
 
       <div className="list">
         <button className="lib-row" onClick={() => nav.push({ type: "liked" })}>

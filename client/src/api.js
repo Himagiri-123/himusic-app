@@ -111,6 +111,9 @@ export const api = {
         (anchor.lang ? `&lang=${enc(anchor.lang)}` : ""),
       { timeout: 8000, retry: false }
     ),
+  movies: () => request("/api/music/movies"),
+  movieMatch: (q) => request(`/api/music/movie-match?q=${enc(q)}`, { timeout: 6000, retry: false }),
+  movie: (title, year) => request(`/api/music/movie?title=${enc(title)}&year=${year || 0}`, { timeout: 20000 }),
   lyrics: (s) =>
     request(`/api/music/lyrics?title=${enc(s.title || "")}&artist=${enc(s.artist || "")}&duration=${Math.round(s.duration || 0)}`),
 

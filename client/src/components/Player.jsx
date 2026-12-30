@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import { usePlayer } from "../PlayerContext.jsx";
 import { useApp } from "../store.jsx";
@@ -124,6 +124,30 @@ function QueueView({ p }) {
   );
 }
 
+/* ---------- one-line text that scrolls gently only when it does not fit ---------- */
+
+function Marquee({ text, className = "" }) {
+  const box = useRef(null);
+  const one = useRef(null);
+  const [over, setOver] = useState(false);
+  useLayoutEffect(() => {
+    const check = () => box.current && one.current && setOver(one.current.offsetWidth > box.current.clientWidth + 1);
+    check();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(check);
+    ro.observe(box.current);
+    return () => ro.disconnect();
+  }, [text]);
+  return (
+    <div ref={box} className={`${className} mq${over ? " run" : ""}`} title={text}>
+      <span className="mq-track">
+        <span ref={one}>{text}</span>
+        {over && <span aria-hidden="true">{text}</span>}
+      </span>
+    </div>
+  );
+}
+
 /* ---------- mini + full player ---------- */
 
 export default function Player() {
@@ -136,6 +160,8 @@ export default function Player() {
   const sleepLeft = useSleepLeft();
   const { current } = p;
   const [view, setView] = useState("main"); // main | queue | lyrics
+  const swipeRef = useRef({ x: 0, y: 0, dx: 0, on: false, moved: false });
+  const [dragX, setDragX] = useState(0);
   const col = useDominantColor(current?.thumbnail, current?.id || "x");
 
   useEffect(() => {
@@ -152,36 +178,77 @@ export default function Player() {
     p.seek(scrub);
     setScrub(null);
   };
+  const swipe = swipeRef.current;
   const status = p.error || (p.loading ? "Loading..." : cleanArtist(current.artist));
 
   if (!p.expanded) {
+    const onStart = (e) => {
+      const t = e.touches[0];
+      swipe.x = t.clientX;
+      swipe.y = t.clientY;
+      swipe.on = true;
+      swipe.moved = false;
+    };
+    const onMove = (e) => {
+      if (!swipe.on) return;
+      const t = e.touches[0];
+      const dx = t.clientX - swipe.x;
+      const dy = t.clientY - swipe.y;
+      if (!swipe.moved && Math.abs(dx) < 10) return;
+      if (Math.abs(dy) > Math.abs(dx)) return; // a vertical scroll, not a swipe
+      swipe.moved = true;
+      setDragX(Math.max(-120, Math.min(120, dx)));
+    };
+    const onEnd = () => {
+      if (!swipe.on) return;
+      swipe.on = false;
+      const dx = dragX;
+      setDragX(0);
+      if (swipe.moved && Math.abs(dx) > 60) {
+        if (dx < 0) p.next();
+        else p.previous();
+      }
+      setTimeout(() => (swipe.moved = false), 0); // keeps a swipe from also opening the full player
+    };
     return (
-      <div className="mini" style={{ background: rgb(col, 0.6, 0.55) }} onClick={p.openFull} role="button" aria-label="Open player">
-        <Cover src={current.thumbnail} size={44} />
-        <div className="meta">
-          <div className="title">{cleanSongTitle(current.title)}</div>
-          <div className={"sub" + (p.error ? " err" : "")}>{status}</div>
+      <div
+        className="mini"
+        style={{ "--mini-tint": rgb(col, 0.6, 0.55) }}
+        onClick={() => !swipe.moved && p.openFull()}
+        onTouchStart={onStart}
+        onTouchMove={onMove}
+        onTouchEnd={onEnd}
+        onTouchCancel={onEnd}
+        role="button"
+        aria-label="Open player"
+      >
+        <div className={"mini-in" + (dragX ? " drag" : "")} style={{ transform: dragX ? `translateX(${dragX}px)` : undefined, opacity: dragX ? 1 - Math.abs(dragX) / 260 : undefined }}>
+          <Cover src={current.thumbnail} size={44} />
+          <div className="meta">
+            <div className="title">{cleanSongTitle(current.title)}</div>
+            <div className={"sub" + (p.error ? " err" : "")}>{status}</div>
+          </div>
+          <button
+            className={"ic" + (liked ? " on" : "")}
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleLike(current);
+            }}
+            aria-label="Like"
+          >
+            <Icon name={liked ? "heartFill" : "heart"} size={24} />
+          </button>
+          <button
+            className="ic"
+            onClick={(e) => {
+              e.stopPropagation();
+              p.toggle();
+            }}
+            aria-label={p.playing ? "Pause" : "Play"}
+          >
+            <Icon name={p.playing ? "pause" : "play"} size={30} />
+          </button>
         </div>
-        <button
-          className={"ic" + (liked ? " on" : "")}
-          onClick={(e) => {
-            e.stopPropagation();
-            toggleLike(current);
-          }}
-          aria-label="Like"
-        >
-          <Icon name={liked ? "heartFill" : "heart"} size={24} />
-        </button>
-        <button
-          className="ic"
-          onClick={(e) => {
-            e.stopPropagation();
-            p.toggle();
-          }}
-          aria-label={p.playing ? "Pause" : "Play"}
-        >
-          <Icon name={p.playing ? "pause" : "play"} size={30} />
-        </button>
         <div className="mini-bar">
           <i style={{ width: pct + "%" }} />
         </div>
@@ -218,7 +285,7 @@ export default function Player() {
               {p.mode === "video" ? <div className="video-space" /> : <Cover src={current.thumbnail} className="cover-big" />}
               <div className="full-info">
                 <div className="meta">
-                  <div className="title big">{cleanSongTitle(current.title)}</div>
+                  <Marquee className="title big" text={cleanSongTitle(current.title)} />
                   <div className="sub">{cleanArtist(current.artist)}</div>
                 </div>
                 <button className={"ic" + (liked ? " on" : "")} onClick={() => toggleLike(current)} aria-label="Like">
@@ -283,7 +350,7 @@ export default function Player() {
 
           <div className="full-row">
             <button className="pill" onClick={p.toggleMode} disabled={!p.hasVideo && p.mode === "audio"}>
-              <Icon name="video" size={18} /> {p.mode === "video" ? "Audio only" : "Watch video"}
+              <Icon name="video" size={18} /> <span>{p.mode === "video" ? "Audio only" : "Watch video"}</span>
             </button>
             <span className="grow" />
             <button className={"ic" + (p.sleep ? " on" : "")} onClick={() => setSleepOpen(true)} aria-label="Sleep timer">
@@ -303,21 +370,13 @@ export default function Player() {
                 )}
               </button>
             )}
-            <button
-              className={"ic" + (view === "lyrics" ? " on" : "")}
-              onClick={() => setView(view === "lyrics" ? "main" : "lyrics")}
-              aria-label="Lyrics"
-              aria-pressed={view === "lyrics"}
-            >
-              <Icon name="mic" size={24} />
+          </div>
+          <div className="view-toggle" role="group" aria-label="Lyrics or Up next">
+            <button className={view === "lyrics" ? "on" : ""} onClick={() => setView(view === "lyrics" ? "main" : "lyrics")} aria-pressed={view === "lyrics"}>
+              <Icon name="mic" size={18} /> <span>Lyrics</span>
             </button>
-            <button
-              className={"ic" + (view === "queue" ? " on" : "")}
-              onClick={() => setView(view === "queue" ? "main" : "queue")}
-              aria-label="Queue"
-              aria-pressed={view === "queue"}
-            >
-              <Icon name="queue" size={24} />
+            <button className={view === "queue" ? "on" : ""} onClick={() => setView(view === "queue" ? "main" : "queue")} aria-pressed={view === "queue"}>
+              <Icon name="queue" size={18} /> <span>Up next</span>
             </button>
           </div>
           {/* Note: when engine === "embed" the YouTube player is used; ads are only blocked if the browser blocks them (e.g. Brave). */}

@@ -19,6 +19,7 @@ const DEF = {
   cacheOn: true, // Smart cache: keep played songs on the phone so replays cost no data
   cacheMB: 100,
   voiceLang: "te-IN",
+  dataSaver: false, // on mobile data, always stream Low quality
   theme: "dark", // dark | light | system
 };
 
@@ -40,7 +41,12 @@ export function connectionKind() {
   if (["slow-2g", "2g", "3g"].includes(c.effectiveType)) return "cellular";
   return "unknown";
 }
+let dataSaverOn = false; // mirrored from the setting below so resolveQuality keeps its signature
 export function resolveQuality(q) {
+  if (dataSaverOn) {
+    const k = connectionKind();
+    if (k === "cellular" || k === "saver") return "low";
+  }
   if (q !== "auto") return q;
   const k = connectionKind();
   return k === "wifi" ? "high" : k === "cellular" || k === "saver" ? "low" : "normal";
@@ -62,6 +68,9 @@ export function SettingsProvider({ children }) {
     });
   }, []);
   // api.js reads this flag to refuse network calls while "Offline only" is on
+  useEffect(() => {
+    dataSaverOn = !!s.dataSaver;
+  }, [s.dataSaver]);
   useEffect(() => {
     window.__hmOffline = !!s.offlineOnly;
   }, [s.offlineOnly]);

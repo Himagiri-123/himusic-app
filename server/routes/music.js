@@ -1,3 +1,5 @@
+import { verifiedPortrait, strictArtists, wikiImage, norm } from "../utils/artistImage.js";
+import { MOVIES } from "../data/curated.js";
 import { Router } from "express";
 import { Readable, Transform } from "node:stream";
 import { ytdlpEnabled, ytdlpDown, resolveAudio, ytdlpStatus, signAudio, verifyAudio, ensureYtdlp, dropAudio, QUALITIES } from "../ytdlp.js";
@@ -822,7 +824,7 @@ router.get("/artists", async (req, res) => {
   const q = (req.query.q || "").toString().trim();
   if (!q) return res.json({ results: [] });
   try {
-    res.json({ results: await searchArtists(q) });
+    res.json({ results: strictArtists(q, await searchArtists(q)) });
   } catch (e) {
     res.json({ results: [], error: e.message });
   }
@@ -843,6 +845,121 @@ router.get("/suggest", async (req, res) => {
     res.json({ suggestions });
   } catch {
     res.json({ suggestions: [] });
+  }
+});
+
+/* ---------- movies: "New Movie Albums" + movie-only song lists ---------- */
+
+const MOVIE_BAD = /\b(trailer|teaser|glimpse|promo|making|behind the scenes|bts|review|reaction|scenes?|comedy|fight|interview|dialogues?|bgm|ringtone|status|shorts?|press meet|pre release|event|speech|public talk|vlog)\b/i;
+const MOVIE_FILLER = new Set(["movie", "movies", "film", "songs", "song", "telugu", "full", "video", "videos", "all", "jukebox", "audio", "lyrical", "from", "album", "albums", "hit", "hits", "the", "new", "latest", "mp3"]);
+const moviePhrases = (m) => [m.title, ...(m.also || [])].map(norm).filter(Boolean);
+
+// Strict test: does this search result really belong to this movie?
+export function belongsToMovie(movie, r) {
+  const raw = String(r.title || "");
+  if (MOVIE_BAD.test(raw)) return false;
+  const d = Number(r.duration) || 0;
+  if (d && (d < 60 || d > 600)) return false; // single songs only: no 1-hour jukeboxes, no 20 s clips
+  const text = ` ${norm(raw)} `;
+  const segs = raw.split(/[|()[\]"\u201c\u201d\u2013\u2014-]|\bfrom\b/i).map((x) => norm(x)).filter(Boolean);
+  const hasContext = /\b(movie|film|from|ost|original motion picture)\b/i.test(raw);
+  for (const ph of moviePhrases(movie)) {
+    const at = text.indexOf(` ${ph} `);
+    if (at < 0) continue;
+    // "Pushpa" must not collect "Pushpa 2" (or "Part 2", "Chapter 2") songs
+    const next = text.slice(at + ph.length + 2).trim().split(" ")[0] || "";
+    if (/^\d+$/.test(next) && !/\d$/.test(ph)) continue;
+    // one-word titles ("Baby", "OG") are only accepted when the title is clearly the movie name
+    if (ph.split(" ").length === 1 && !segs.includes(ph) && !hasContext) continue;
+    return true;
+  }
+  return false;
+}
+
+const movieCache = new Map();
+async function movieSongs(movie) {
+  return cached(`movie:${movie.title.toLowerCase()}:${movie.year || ""}`, 6 * 60 * 60 * 1000, async () => {
+    const qs = [
+      `${movie.title} ${movie.year || ""} telugu movie full video songs`,
+      `${movie.title} movie lyrical video songs`,
+      `${movie.title} telugu movie songs`,
+    ];
+    const lists = await Promise.all(qs.map((q) => runSearch(q.replace(/\s+/g, " ").trim()).then((r) => r.results).catch(() => [])));
+    const seen = new Set();
+    const seenTitle = new Set();
+    const out = [];
+    for (const r of lists.flat()) {
+      if (!r?.id || seen.has(r.id) || !belongsToMovie(movie, r)) continue;
+      const tk = norm(r.title);
+      if (seenTitle.has(tk)) continue;
+      seen.add(r.id);
+      seenTitle.add(tk);
+      out.push(r);
+    }
+    return out;
+  });
+}
+
+async function movieCards() {
+  return cached("movie-cards-v1", 24 * 60 * 60 * 1000, async () =>
+    Promise.all(
+      MOVIES.map(async (m) => ({
+        id: `movie-${norm(m.title).replace(/ /g, "-")}-${m.year}`,
+        title: m.title,
+        year: m.year,
+        hero: m.hero || "",
+        music: m.music || "",
+        // verified poster (curated or the film's own Wikipedia article); "" -> the app draws a typographic poster
+        thumbnail: m.image || (m.wiki ? await wikiImage(m.wiki) : ""),
+      }))
+    )
+  );
+}
+
+function findMovie(q) {
+  const nq = norm(q);
+  if (!nq) return null;
+  for (const m of MOVIES) {
+    for (const ph of moviePhrases(m)) {
+      if (!` ${nq} `.includes(` ${ph} `)) continue;
+      const rest = (` ${nq} `.replace(` ${ph} `, " ").trim().split(" ")).filter(Boolean);
+      if (rest.every((w) => MOVIE_FILLER.has(w) || w === String(m.year))) return { ...m, curated: true };
+    }
+  }
+  // "<name> movie songs" for a film that is not in the curated list: still a strictly filtered movie view
+  const mm = String(q).trim().match(/^(.{2,60}?)\s+(?:movie|film)(?:\s+(?:songs?|jukebox|album))?$/i);
+  if (mm) return { title: mm[1].trim(), year: 0, curated: false };
+  return null;
+}
+
+// GET /api/music/movies -> curated movie cards
+router.get("/movies", async (_req, res) => {
+  try {
+    res.json({ movies: await movieCards() });
+  } catch {
+    res.json({ movies: [] });
+  }
+});
+
+// GET /api/music/movie-match?q=  -> the movie a search text is about (or null)
+router.get("/movie-match", async (req, res) => {
+  const m = findMovie((req.query.q || "").toString().slice(0, 120));
+  if (!m) return res.json({ movie: null });
+  const card = m.curated ? (await movieCards().catch(() => [])).find((c) => c.title === m.title && c.year === m.year) : null;
+  res.json({ movie: card || { id: `movie-${norm(m.title).replace(/ /g, "-")}-0`, title: m.title, year: 0, hero: "", music: "", thumbnail: "" } });
+});
+
+// GET /api/music/movie?title=&year=  -> ONLY this movie's songs (strictly filtered)
+router.get("/movie", async (req, res) => {
+  const title = (req.query.title || "").toString().trim().slice(0, 80);
+  const year = Number(req.query.year) || 0;
+  if (!title) return res.json({ songs: [] });
+  const known = MOVIES.find((m) => norm(m.title) === norm(title) && (!year || m.year === year));
+  const movie = known || { title, year };
+  try {
+    res.json({ title: movie.title, year: movie.year || 0, songs: await movieSongs(movie) });
+  } catch (e) {
+    res.json({ title: movie.title, year: movie.year || 0, songs: [], error: "Could not load songs right now" });
   }
 });
 
@@ -907,38 +1024,40 @@ async function buildHome(artist) {
   for (const r of rows) r.items = r.items.filter((x) => x.id && !seenSongs.has(x.id) && seenSongs.add(x.id));
   for (let i = rows.length - 1; i >= 0; i--) if (rows[i].items.length < 4) rows.splice(i, 1);
 
+  const portrait = async (name) => {
+    const { image, channelId } = await verifiedPortrait(name, () => searchArtists(name, { noApi: true }));
+    return { image, channelId };
+  };
   try {
-    const items = await cached("top-artists-v2", 24 * 60 * 60 * 1000, async () => {
-      const found = (
-        await Promise.all(TOP_ARTISTS.map((n) => searchArtists(n, { noApi: true }).then((a) => a[0]).catch(() => null)))
-      ).filter(Boolean);
-      if (!found.length) throw new Error("none");
+    const items = await cached("top-artists-v3", 24 * 60 * 60 * 1000, async () => {
+      const found = await Promise.all(
+        TOP_ARTISTS.map(async (name) => {
+          const { image, channelId } = await portrait(name);
+          return { id: channelId || `artist-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, name, thumbnail: image, query: `${name} songs` };
+        })
+      );
       return found;
     });
     rows.splice(Math.min(3, rows.length), 0, { id: "artists", title: "Popular Artists", type: "artists", items });
   } catch {}
 
   try {
-    const heroes = await cached("heroes-v1", 24 * 60 * 60 * 1000, async () => {
-      const found = await Promise.all(
+    const heroes = await cached("heroes-v2", 24 * 60 * 60 * 1000, async () =>
+      Promise.all(
         TOP_HEROES.map(async (name) => {
-          const query = `${name} telugu hit songs`;
-          let thumb = "";
-          try {
-            thumb = (await searchArtists(name, { noApi: true }))[0]?.thumbnail || "";
-          } catch {}
-          if (!thumb) {
-            try {
-              thumb = (await runSearch(query)).results[0]?.thumbnail || "";
-            } catch {}
-          }
-          return { id: `hero-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, name, thumbnail: thumb, query };
+          const { image } = await portrait(name);
+          // no portrait we can vouch for -> empty thumbnail, the app shows a neutral initials avatar
+          return { id: `hero-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, name, thumbnail: image, query: `${name} telugu hit songs` };
         })
-      );
-      return found;
-    });
+      )
+    );
     const at = rows.findIndex((r) => r.id === "artists");
     rows.splice(at >= 0 ? at + 1 : Math.min(4, rows.length), 0, { id: "heroes", title: "Popular Heroes", type: "artists", items: heroes });
+  } catch {}
+
+  try {
+    const movies = await movieCards();
+    if (movies.length) rows.splice(Math.min(2, rows.length), 0, { id: "movies", title: "New Movie Albums", type: "movies", items: movies });
   } catch {}
 
   return rows;

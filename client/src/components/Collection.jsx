@@ -18,6 +18,8 @@ export default function Collection({ view }) {
   const dl = useDownloads();
   const [artistSongs, setArtistSongs] = useState(null);
   const [artistErr, setArtistErr] = useState("");
+  const [movieSongs, setMovieSongs] = useState(null); // only this movie's songs (server filters strictly)
+  const [movieErr, setMovieErr] = useState("");
   const [shared, setShared] = useState(null); // playlist opened from a shared link
   const [sharedErr, setSharedErr] = useState("");
   const collab = view.type === "collab" ? collabs.find((c) => c.id === view.id) : null;
@@ -51,6 +53,20 @@ export default function Collection({ view }) {
       .search(view.artist.query || `${view.artist.name} songs`)
       .then((r) => !dead && setArtistSongs(r.results))
       .catch((e) => !dead && (setArtistSongs([]), setArtistErr(e.message)));
+    return () => {
+      dead = true;
+    };
+  }, [view]); // eslint-disable-line
+
+  useEffect(() => {
+    if (view.type !== "movie") return;
+    let dead = false;
+    setMovieSongs(null);
+    setMovieErr("");
+    api
+      .movie(view.movie.title, view.movie.year)
+      .then((r) => !dead && (setMovieSongs(r.songs || []), r.error && setMovieErr(r.error)))
+      .catch((e) => !dead && (setMovieSongs([]), setMovieErr(e.message)));
     return () => {
       dead = true;
     };
@@ -91,6 +107,11 @@ export default function Collection({ view }) {
     kind = "Playlist";
     songs = playlist?.songs || [];
     cover = playlist?.cover || playlist?.songs?.[0]?.thumbnail;
+  } else if (view.type === "movie") {
+    title = view.movie.title;
+    kind = ["Movie", view.movie.year || "", view.movie.music].filter(Boolean).join(" · ");
+    songs = movieSongs || [];
+    cover = view.movie.thumbnail || songs[0]?.thumbnail;
   } else {
     title = view.artist.name;
     kind = "Artist";
@@ -165,12 +186,12 @@ export default function Collection({ view }) {
         {view.type === "liked" ? (
           <div className="cover liked-cover coll-cover"><Icon name="heartFill" size={64} /></div>
         ) : (
-          <Cover src={cover} round={round} className="coll-cover" icon={round ? "user" : "library"} />
+          <Cover src={cover} round={round} className="coll-cover" icon={round ? "user" : "library"} name={round ? title : undefined} />
         )}
         <h1 className="coll-title">{title}</h1>
         <div className="sub">
           {kind}
-          {view.type !== "artist" || artistSongs ? ` · ${plural(songs.length, "song")}` : ""}
+          {(view.type !== "artist" || artistSongs) && (view.type !== "movie" || movieSongs) ? ` · ${plural(songs.length, "song")}` : ""}
         </div>
       </div>
 
@@ -211,9 +232,13 @@ export default function Collection({ view }) {
         </button>
       </div>
 
+      {view.type === "movie" && !movieSongs && <p className="sub center pad">Finding this movie's songs...</p>}
+      {view.type === "movie" && movieSongs && movieSongs.length === 0 && (
+        <p className="sub center pad">{movieErr || "No songs found for this movie yet. Only songs credited to it are shown."}</p>
+      )}
       {view.type === "artist" && !artistSongs && <p className="sub center pad">Loading songs...</p>}
       {artistErr && <div className="error pad">{artistErr}</div>}
-      {songs.length === 0 && (view.type !== "artist" || artistSongs) && !artistErr && (
+      {songs.length === 0 && view.type !== "movie" && (view.type !== "artist" || artistSongs) && !artistErr && (
         <p className="sub center pad">
           {view.type === "downloads"
             ? "Use the ⋯ menu on any song and pick Download for offline."

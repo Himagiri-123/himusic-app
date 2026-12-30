@@ -11,7 +11,8 @@ import Cover from "./components/Cover.jsx";
 import UpdatePrompt from "./components/UpdatePrompt.jsx";
 import { PlayerProvider, usePlayer } from "./PlayerContext.jsx";
 import { NavCtx } from "./nav.jsx";
-import { pushEntry, goBack, popAll } from "./historyStack.js";
+import { pushEntry, goBack, popAll, initBackGuard, useBackLayer } from "./historyStack.js";
+import { useSettings } from "./settings.jsx";
 import Home from "./components/Home.jsx";
 import Search from "./components/Search.jsx";
 import Library from "./components/Library.jsx";
@@ -85,7 +86,21 @@ function IncomingLinks() {
   );
 }
 
+// every sheet / modal closes with the Back button before anything else happens
+function BackLayers() {
+  const { menu, setMenu, picker, setPicker, editor, setEditor, importOpen, setImportOpen, wrappedOpen, setWrappedOpen } = useApp();
+  const st = useSettings();
+  useBackLayer(!!menu, () => setMenu(null));
+  useBackLayer(!!picker, () => setPicker(null));
+  useBackLayer(!!editor, () => setEditor(null));
+  useBackLayer(!!importOpen, () => setImportOpen(false));
+  useBackLayer(!!wrappedOpen, () => setWrappedOpen(false));
+  useBackLayer(!!st.open, () => st.setOpen(false));
+  return null;
+}
+
 function Main() {
+  useEffect(() => initBackGuard(), []);
   const [tab, setTab] = useState("home");
   const [stack, setStack] = useState([]); // artist / playlist / liked pages opened on top of a tab
   const [pendingQuery, setPendingQuery] = useState(null);
@@ -96,16 +111,19 @@ function Main() {
     window.scrollTo(0, 0);
   }, []);
   const back = useCallback(() => goBack(), []);
+  // tabs: Back from Search / Library returns to Home first. Open sheets, pages and the full player close before the tab changes.
   const go = useCallback((t) => {
     popAll();
     setStack([]);
     setTab(t);
+    if (t !== "home") pushEntry(() => setTab("home"));
     window.scrollTo(0, 0);
   }, []);
   const searchFor = useCallback((text) => {
     popAll();
     setStack([]);
     setTab("search");
+    pushEntry(() => setTab("home"));
     setPendingQuery({ text });
     window.scrollTo(0, 0);
   }, []);
@@ -134,7 +152,7 @@ function Main() {
               <Library />
             </div>
             {view && view.type === "local" && <LocalMusic key={"local" + stack.length} />}
-            {view && view.type !== "local" && <Collection key={stack.length + ":" + (view.id || view.artist?.id || view.type)} view={view} />}
+            {view && view.type !== "local" && <Collection key={stack.length + ":" + (view.id || view.artist?.id || view.movie?.id || view.type)} view={view} />}
           </main>
 
           <Player />
@@ -157,6 +175,7 @@ function Main() {
           <PlaylistPicker />
           <PlaylistEditor />
           <Toast />
+          <BackLayers />
         </div>
       </NavCtx.Provider>
     </PlayerProvider>

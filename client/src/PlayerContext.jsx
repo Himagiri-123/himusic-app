@@ -5,7 +5,7 @@ import { useApp } from "./store.jsx";
 import { useDownloads } from "./downloads.jsx";
 import { useSettings, resolveQuality, connectionKind, EQ_PRESETS } from "./settings.jsx";
 import { SILENT_WAV } from "./silent.js";
-import { pushEntry, goBack } from "./historyStack.js";
+import { pushEntry, dropEntry } from "./historyStack.js";
 import { isNative, nativeMedia, nativePlayer, nativeStatus } from "./native.js";
 
 // Android app: the native engine (ExoPlayer in a foreground service) plays the music so it never depends
@@ -111,6 +111,7 @@ export function PlayerProvider({ children }) {
   const preloadTried = useRef(false);
   const unlocked = useRef(false);
   const expandedRef = useRef(false);
+  const fullTok = useRef(null);
   const currentRef = useRef(null);
   const lastPos = useRef(0);
   const dl = useDownloads();
@@ -1270,13 +1271,18 @@ export function PlayerProvider({ children }) {
     if (expandedRef.current) return;
     expandedRef.current = true;
     setExpanded(true);
-    pushEntry(() => {
+    fullTok.current = pushEntry(() => {
       expandedRef.current = false;
+      fullTok.current = null;
       setExpanded(false);
     });
   }, []);
   const closeFull = useCallback(() => {
-    if (expandedRef.current) goBack();
+    if (!expandedRef.current) return;
+    expandedRef.current = false;
+    dropEntry(fullTok.current);
+    fullTok.current = null;
+    setExpanded(false);
   }, []);
 
   // time polling for the YouTube engine

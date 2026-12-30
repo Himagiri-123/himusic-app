@@ -7,6 +7,10 @@ import { useApp } from "../store.jsx";
 import Icon from "./Icon.jsx";
 import Cover from "./Cover.jsx";
 import SongRow from "./SongRow.jsx";
+import { MoviePoster } from "./Shelf.jsx";
+
+const LANGS = [["Telugu", "telugu"], ["Hindi", "hindi"], ["Tamil", "tamil"], ["English", "english"], ["Kannada", "kannada"], ["Malayalam", "malayalam"]];
+const MOODS = [["Chill", "chill"], ["Party", "party dance"], ["Romance", "romantic"], ["Sad", "sad"], ["Workout", "workout"], ["Devotional", "devotional"], ["Focus", "focus instrumental"]];
 
 const CATEGORIES = [
   ["Telugu", "top telugu songs", "#E13300"],
@@ -32,6 +36,8 @@ export default function Search() {
   const [q, setQ] = useState("");
   const [songs, setSongs] = useState(null);
   const [artists, setArtists] = useState([]);
+  const [movie, setMovie] = useState(null); // a movie the search text is about -> movie-only song view
+  const [lang, setLang] = useState("");
   const [sugg, setSugg] = useState([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -99,6 +105,7 @@ export default function Search() {
       reqId.current++;
       setSongs(null);
       setArtists([]);
+      setMovie(null);
       setSugg([]);
       setBusy(false);
       setErr("");
@@ -118,7 +125,7 @@ export default function Search() {
     const t = setTimeout(async () => {
       setBusy(true);
       setErr("");
-      const [s, a, g] = await Promise.allSettled([api.search(text), api.artists(text), api.suggest(text)]);
+      const [s, a, g, mv] = await Promise.allSettled([api.search(text), api.artists(text), api.suggest(text), api.movieMatch(text)]);
       if (id !== reqId.current) return;
       setBusy(false);
       if (s.status === "fulfilled") setSongs(s.value.results);
@@ -126,6 +133,7 @@ export default function Search() {
         setSongs([]);
         setErr(s.reason?.message || "Search failed");
       }
+      setMovie(mv.status === "fulfilled" ? mv.value.movie : null);
       setArtists(a.status === "fulfilled" ? a.value.results.slice(0, 8) : []);
       setSugg(g.status === "fulfilled" ? g.value.suggestions.filter((x) => x.toLowerCase() !== text.toLowerCase()).slice(0, 6) : []);
     }, 350);
@@ -158,6 +166,21 @@ export default function Search() {
         <button className={"ic mic" + (listening ? " on" : "")} onClick={listen} aria-label="Voice search">
           <Icon name="mic" size={22} />
         </button>
+      </div>
+
+      <div className="chip-rail" aria-label="Language and mood">
+        {LANGS.map(([label, v]) => (
+          <button key={v} className={"chip" + (lang === v ? " on" : "")} onClick={() => { setLang(lang === v ? "" : v); setQ(lang === v ? "" : `${v} songs`); }}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="chip-rail">
+        {MOODS.map(([label, v]) => (
+          <button key={v} className="chip alt" onClick={() => setQ(`${lang || "telugu"} ${v} songs`)}>
+            {label}
+          </button>
+        ))}
       </div>
 
       <div className="voice-langs">
@@ -214,13 +237,28 @@ export default function Search() {
             </div>
           )}
 
+          {movie && (
+            <>
+              <h2 className="pad-h sec-h">Movie</h2>
+              <button className="movie-hit" onClick={() => nav.push({ type: "movie", movie })}>
+                <MoviePoster movie={movie} size={64} />
+                <div className="meta">
+                  <div className="title">{movie.title}</div>
+                  <div className="sub">{["Movie", movie.year || "", movie.music].filter(Boolean).join(" · ")}</div>
+                  <div className="sub">Only songs from this movie</div>
+                </div>
+                <Icon name="next" size={22} />
+              </button>
+            </>
+          )}
+
           {artists.length > 0 && (
             <>
               <h2 className="pad-h">Artists</h2>
               <div className="shelf-row">
                 {artists.map((a) => (
                   <button key={a.id} className="card artist" onClick={() => nav.push({ type: "artist", artist: a })}>
-                    <Cover src={a.thumbnail} round />
+                    <Cover src={a.thumbnail} round name={a.name} />
                     <div className="card-title center">{a.name}</div>
                     <div className="card-sub center">Artist</div>
                   </button>

@@ -8,6 +8,7 @@ import Icon from "./Icon.jsx";
 import { isNative, nativePlayer, nativeStatus, requestBattery, installedBuild, installedVersion } from "../native.js";
 import { apkUrl } from "./UpdatePrompt.jsx";
 import Diagnostics from "./Diagnostics.jsx";
+import SleepSheet, { useSleepLeft } from "./SleepSheet.jsx";
 import { cacheClear, cacheUsage } from "../cache.js";
 import { checkApkUpdate, startApkUpdate, useApkUpdate } from "../apkUpdate.js";
 
@@ -41,6 +42,9 @@ export default function Settings() {
   const s = useSettings();
   const { user, logout, signInWithGoogle, signOutAccount, setWrappedOpen, setImportOpen } = useApp();
   const [busy, setBusy] = useState(false);
+  const [sleepOpen, setSleepOpen] = useState(false);
+  const [clearMsg, setClearMsg] = useState("");
+  const sleepLeft = useSleepLeft();
   const google = async () => {
     if (busy) return;
     setBusy(true);
@@ -78,6 +82,12 @@ export default function Settings() {
     }
   }, [s.open]); // eslint-disable-line
   const limits = nat ? [[50, "50 MB"], [100, "100 MB"], [200, "200 MB"]] : [[50, "50 MB"], [100, "100 MB"], [200, "200 MB"], [500, "500 MB"]];
+  const clearCache = async () => {
+    const before = usage;
+    await (nat ? nativePlayer.cacheClear() : cacheClear());
+    await loadUsage();
+    setClearMsg(`Cleared ${plural(before.count, "song")} (${(before.bytes / 1048576).toFixed(1)} MB freed).`);
+  };
   if (!s.open) return null;
   const close = () => s.setOpen(false);
   // Check the release first, so the user sees a clear message instead of GitHub's 404 page
@@ -108,142 +118,151 @@ export default function Settings() {
           <h3 className="sheet-title">Settings</h3>
           <button className="ic" onClick={close} aria-label="Close"><Icon name="close" size={22} /></button>
         </div>
-        <div className="acct-card">
-          {user ? (
-            <>
-              <div className="acct-row">
-                {user.picture ? <img className="acct-pic" src={user.picture} alt="" referrerPolicy="no-referrer" /> : <div className="acct-pic acct-ph">{(user.name || "U").trim()[0].toUpperCase()}</div>}
-                <div className="acct-txt">
-                  <div className="acct-title">{user.name}</div>
-                  <div className="acct-sub">Synced with Google</div>
-                </div>
-              </div>
-              <div className="acct-actions">
-                <button className="acct-btn" onClick={google} disabled={busy}>Switch account</button>
-                <button className="acct-btn ghost" onClick={() => { signOutAccount(); }}>Log out</button>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="acct-title">Sign in with Google</div>
-              <div className="acct-sub">Sync your playlists and liked songs across devices</div>
-              <div className="acct-guest">Guest mode · Saved on this device</div>
-              <button className="acct-btn primary" onClick={google} disabled={busy}>{busy ? "Opening Google..." : "Continue with Google"}</button>
-            </>
-          )}
-        </div>
         <div className="sheet-scroll big">
-          <Row title="Theme" hint="Dark, Light, or follow your phone.">
-            <Seg value={s.theme} onChange={(v) => s.set({ theme: v })} options={[["dark", "Dark"], ["light", "Light"], ["system", "Auto"]]} />
-          </Row>
+          <h4 className="set-sec">Account</h4>
+          <div className="acct-card">
+            {user ? (
+              <>
+                <div className="acct-row">
+                  {user.picture ? <img className="acct-pic" src={user.picture} alt="" referrerPolicy="no-referrer" /> : <div className="acct-pic acct-ph">{(user.name || "U").trim()[0].toUpperCase()}</div>}
+                  <div className="acct-txt">
+                    <div className="acct-title">{user.name}</div>
+                    <div className="acct-sub">Synced with Google</div>
+                  </div>
+                </div>
+                <div className="acct-actions">
+                  <button className="acct-btn" onClick={google} disabled={busy}>Switch account</button>
+                  <button className="acct-btn ghost" onClick={() => { signOutAccount(); }}>Log out</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="acct-title">Sign in with Google</div>
+                <div className="acct-sub">Sync your playlists and liked songs across devices</div>
+                <div className="acct-guest">Guest mode · Saved on this device</div>
+                <button className="acct-btn primary" onClick={google} disabled={busy}>{busy ? "Opening Google..." : "Continue with Google"}</button>
+              </>
+            )}
+          </div>
 
-          <Row
-            title="Streaming quality"
-            hint={
-              s.quality === "auto"
-                ? `Auto: using ${q === "low" ? "Low (saves data)" : q === "high" ? "High" : "Normal"} on ${KIND[kind]}`
-                : "Low uses about half the data of Normal."
-            }
-          >
-            <Seg value={s.quality} onChange={(v) => s.set({ quality: v })} options={[["auto", "Auto"], ["low", "Low"], ["normal", "Normal"], ["high", "High"]]} />
-          </Row>
+          <h4 className="set-sec">Playback &amp; Audio</h4>
+          <div className="set-group">
+            <Row
+              title="Streaming quality"
+              hint={s.quality === "auto" ? `Auto: using ${q === "low" ? "Low (saves data)" : q === "high" ? "High" : "Normal"} on ${KIND[kind]}` : "Low uses about half the data of Normal."}
+            >
+              <Seg value={s.quality} onChange={(v) => s.set({ quality: v })} options={[["auto", "Auto"], ["low", "Low"], ["normal", "Normal"], ["high", "High"]]} />
+            </Row>
+            <Row title="Data saver on mobile data" hint="Always stream Low quality when you are not on Wi-Fi.">
+              <Switch on={s.dataSaver} onChange={(v) => s.set({ dataSaver: v })} label="Data saver" />
+            </Row>
+            <Row title="Crossfade" hint="Songs blend into each other. Needs the next song to be pre-loaded.">
+              <Seg value={s.crossfade} onChange={(v) => s.set({ crossfade: v })} options={[[0, "Off"], [3, "3s"], [6, "6s"], [9, "9s"], [12, "12s"]]} />
+            </Row>
+            <Row title="Equalizer" hint="Boost bass or vocals. On some phones it can stop playback when the screen is off; turn it off if that happens.">
+              <Switch on={s.eqOn} onChange={(v) => s.set({ eqOn: v })} label="Equalizer" />
+            </Row>
+            {s.eqOn && (
+              <div className="set-eq">
+                <Seg value={s.eqPreset} onChange={(v) => s.set({ eqPreset: v })} options={Object.entries(EQ_PRESETS).map(([k, v]) => [k, v.label])} />
+                <label className="slider-row">
+                  <span>Extra bass</span>
+                  <input type="range" min="0" max="12" step="1" value={s.bass} onChange={(e) => s.set({ bass: Number(e.target.value) })} />
+                  <span className="sub">{s.bass} dB</span>
+                </label>
+                {p.engine === "embed" && <p className="sub small">The equalizer does not work in the YouTube-player fallback.</p>}
+              </div>
+            )}
+            <Row title="Autoplay similar songs" hint="When your playlist ends, keep playing songs with the same mood.">
+              <Switch on={s.autoplay} onChange={(v) => s.set({ autoplay: v })} label="Autoplay" />
+            </Row>
+            <Row title="Sleep timer" hint={sleepLeft ? `Music stops: ${sleepLeft}` : "Stop the music after a while or at the end of the song."}>
+              <button className="set-btn" onClick={() => setSleepOpen(true)}>{p.sleep ? "Change" : "Set timer"}</button>
+            </Row>
+            <Row title="Player engine" hint="Auto is best. YouTube player is a backup if streaming fails.">
+              <Seg value={p.pref} onChange={p.setPref} options={[["auto", "Auto"], ["embed", "YouTube"]]} />
+            </Row>
+          </div>
 
-          <Row title="Offline only" hint={`Uses no internet at all. Only your ${dl.items.length} downloaded songs play.`}>
-            <Switch on={s.offlineOnly} onChange={(v) => s.set({ offlineOnly: v })} label="Offline only" />
-          </Row>
-
-          <Row
-            title="Smart cache"
-            hint={`Songs you play are kept on this phone, so replays start instantly and use no data. Using ${(usage.bytes / 1048576).toFixed(0)} MB (${plural(usage.count, "song")}); the oldest are removed automatically.`}
-          >
-            <Switch on={s.cacheOn} onChange={(v) => s.set({ cacheOn: v })} label="Smart cache" />
-          </Row>
-          {s.cacheOn && (
-            <div className="eq-box">
+          <h4 className="set-sec">Storage &amp; Offline</h4>
+          <div className="set-group">
+            <Row title="Offline only" hint={`Uses no internet at all. Only your ${plural(dl.items.length, "downloaded song")} play.`}>
+              <Switch on={s.offlineOnly} onChange={(v) => s.set({ offlineOnly: v })} label="Offline only" />
+            </Row>
+            <Row
+              title="Smart cache"
+              hint={`Songs you play are kept on this phone, so replays start instantly and use no data. Using ${(usage.bytes / 1048576).toFixed(0)} MB (${plural(usage.count, "song")}); the oldest are removed automatically.`}
+            >
+              <Switch on={s.cacheOn} onChange={(v) => s.set({ cacheOn: v })} label="Smart cache" />
+            </Row>
+            {s.cacheOn && (
               <Row title="Cache limit">
                 <Seg value={s.cacheMB} onChange={(v) => s.set({ cacheMB: v })} options={limits} />
               </Row>
-              <button className="sheet-item" onClick={async () => { await (nat ? nativePlayer.cacheClear() : cacheClear()); await loadUsage(); }}>
-                <Icon name="close" size={24} /> <span>Clear cache</span>
+            )}
+            <Row title="Clear cache" hint={clearMsg || `${plural(usage.count, "cached song")} · ${(usage.bytes / 1048576).toFixed(1)} MB. Downloads are not removed.`}>
+              <button className="set-btn danger" disabled={!usage.count && !usage.bytes} onClick={clearCache}>Clear</button>
+            </Row>
+          </div>
+
+          <h4 className="set-sec">Background &amp; System</h4>
+          <div className="set-group">
+            <Row title="Theme" hint="Dark, Light, or follow your phone.">
+              <Seg value={s.theme} onChange={(v) => s.set({ theme: v })} options={[["dark", "Dark"], ["light", "Light"], ["system", "Auto"]]} />
+            </Row>
+            {isNative && (
+              <Row
+                title="Background playback"
+                hint={batt === true ? "Allowed. Music keeps playing with the screen off." : batt === false ? "Restricted by battery saver. Music may stop when the screen is off." : "Checking..."}
+              >
+                <button className={"set-btn" + (batt === false ? " warn" : "")} onClick={async () => { await requestBattery(); setTimeout(refreshNative, 1500); }}>
+                  {batt === true ? "Allowed" : "Fix"}
+                </button>
+              </Row>
+            )}
+            <Row title="Voice search language">
+              <Seg value={s.voiceLang} onChange={(v) => s.set({ voiceLang: v })} options={[["te-IN", "తెలుగు"], ["en-IN", "English"], ["hi-IN", "हिन्दी"]]} />
+            </Row>
+            <button className="sheet-item" onClick={() => { close(); setImportOpen(true); }}>
+              <Icon name="importList" size={24} /> <span>Import a playlist (YouTube / Spotify)</span>
+            </button>
+            <button className="sheet-item" onClick={() => { close(); setWrappedOpen(true); }}>
+              <Icon name="star" size={24} /> <span>Your HiMusic Wrapped</span>
+            </button>
+            <button className="sheet-item" onClick={() => setDiag(true)}>
+              <Icon name="settings" size={24} /> <span>Playback self-test (troubleshoot)</span>
+            </button>
+            {!isNative && (
+              <a className="sheet-item" href={apkUrl() || undefined} onClick={downloadApk}>
+                <Icon name="install" size={24} /> <span>Download Android App</span>
+              </a>
+            )}
+            {isNative && (
+              <button
+                className="sheet-item"
+                onClick={async () => {
+                  setUpdMsg("Checking...");
+                  const r = await checkApkUpdate({ force: true });
+                  setUpdMsg(r === "latest" ? "You have the latest version." : r === "error" ? "Could not check for updates." : "");
+                }}
+              >
+                <Icon name="install" size={24} />
+                <span>{upd.available ? `Update available: ${upd.available.version}` : "Check for app updates"}</span>
               </button>
-            </div>
-          )}
-
-          <Row title="Autoplay similar songs" hint="When your playlist ends, keep playing songs with the same mood.">
-            <Switch on={s.autoplay} onChange={(v) => s.set({ autoplay: v })} label="Autoplay" />
-          </Row>
-
-          <Row title="Crossfade" hint="Songs blend into each other. Needs the next song to be pre-loaded.">
-            <Seg value={s.crossfade} onChange={(v) => s.set({ crossfade: v })} options={[[0, "Off"], [3, "3s"], [6, "6s"], [9, "9s"], [12, "12s"]]} />
-          </Row>
-
-          <Row title="Equalizer" hint="Boost bass or vocals. On some phones it can stop playback when the screen is off; turn it off if that happens.">
-            <Switch on={s.eqOn} onChange={(v) => s.set({ eqOn: v })} label="Equalizer" />
-          </Row>
-          {s.eqOn && (
-            <div className="set-eq">
-              <Seg value={s.eqPreset} onChange={(v) => s.set({ eqPreset: v })} options={Object.entries(EQ_PRESETS).map(([k, v]) => [k, v.label])} />
-              <label className="slider-row">
-                <span>Extra bass</span>
-                <input type="range" min="0" max="12" step="1" value={s.bass} onChange={(e) => s.set({ bass: Number(e.target.value) })} />
-                <span className="sub">{s.bass} dB</span>
-              </label>
-              {p.engine === "embed" && <p className="sub small">The equalizer does not work in the YouTube-player fallback.</p>}
-            </div>
-          )}
-
-          <Row title="Voice search language">
-            <Seg value={s.voiceLang} onChange={(v) => s.set({ voiceLang: v })} options={[["te-IN", "తెలుగు"], ["en-IN", "English"], ["hi-IN", "हिन्दी"]]} />
-          </Row>
-
-          <Row title="Player engine" hint="Auto is best. YouTube player is a backup if streaming fails.">
-            <Seg value={p.pref} onChange={p.setPref} options={[["auto", "Auto"], ["embed", "YouTube"]]} />
-          </Row>
-
-          <button className="sheet-item" onClick={() => { close(); setWrappedOpen(true); }}>
-            <Icon name="star" size={24} /> <span>Your HiMusic Wrapped</span>
-          </button>
-          <button className="sheet-item" onClick={() => { close(); setImportOpen(true); }}>
-            <Icon name="importList" size={24} /> <span>Import a playlist (YouTube / Spotify)</span>
-          </button>
-          {!isNative && (
-            <a className="sheet-item" href={apkUrl() || undefined} onClick={downloadApk}>
-              <Icon name="install" size={24} /> <span>Download Android App</span>
-            </a>
-          )}
-          {isNative && (
-            <button className="sheet-item" onClick={async () => { await requestBattery(); setTimeout(refreshNative, 1500); }}>
-              <Icon name="settings" size={24} />
-              <span>
-                Background playback: {batt === true ? "Allowed" : batt === false ? "Restricted - tap to allow" : "check"}
-              </span>
-            </button>
-          )}
-          <button className="sheet-item" onClick={() => setDiag(true)}>
-            <Icon name="star" size={24} /> <span>Playback self-test (troubleshoot)</span>
-          </button>
-          {isNative && (
-            <button
-              className="sheet-item"
-              onClick={async () => {
-                setUpdMsg("Checking...");
-                const r = await checkApkUpdate({ force: true });
-                setUpdMsg(r === "latest" ? "You have the latest version." : r === "error" ? "Could not check for updates." : "");
-              }}
-            >
-              <Icon name="install" size={24} />
-              <span>{upd.available ? `Update available: ${upd.available.version}` : "Check for app updates"}</span>
-            </button>
-          )}
-          {upd.available && isNative && (
-            <button className="sheet-item" disabled={upd.phase === "downloading"} onClick={startApkUpdate}>
-              <Icon name="install" size={24} /> <span>{upd.phase === "downloading" ? `Downloading ${upd.percent}%` : "Download and install"}</span>
-            </button>
-          )}
-          {updMsg && <p className="sub small set-version">{updMsg}</p>}
-          <p className="sub small set-version">{isNative ? `HiMusic Android app v${appVer || "..."}` : `HiMusic v${__APP_VERSION__}`}</p>
+            )}
+            {upd.available && isNative && (
+              <button className="sheet-item" disabled={upd.phase === "downloading"} onClick={startApkUpdate}>
+                <Icon name="install" size={24} /> <span>{upd.phase === "downloading" ? `Downloading ${upd.percent}%` : "Download and install"}</span>
+              </button>
+            )}
+            {updMsg && <p className="sub small set-version">{updMsg}</p>}
+          </div>
+          <p className="sub small set-version">
+            {isNative ? `HiMusic app ${appVer || "..."} · web ${__APP_VERSION__}` : `HiMusic ${__APP_VERSION__}`}
+          </p>
         </div>
       </div>
+      {sleepOpen && <SleepSheet onClose={() => setSleepOpen(false)} />}
       {diag && (
         <div onClick={(e) => e.stopPropagation()}>
           <Diagnostics onClose={() => setDiag(false)} />

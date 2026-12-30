@@ -10,6 +10,7 @@ import { cleanArtist, greeting, rgb, useDominantColor, useOnline, cleanSongTitle
 import Cover from "./Cover.jsx";
 import Icon from "./Icon.jsx";
 import Shelf from "./Shelf.jsx";
+import { useBackLayer } from "../historyStack.js";
 
 const CACHE_KEY = "hm_home_rows";
 const readCache = () => {
@@ -33,6 +34,7 @@ export default function Home() {
   const [failed, setFailed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const fetched = useRef(false);
+  useBackLayer(menuOpen, () => setMenuOpen(false));
 
   const load = async () => {
     if (settings.offlineOnly) return;
@@ -98,7 +100,7 @@ export default function Home() {
     <div className="page">
       <div className="page-grad" style={{ background: `linear-gradient(180deg, ${rgb(accent, 0.8, 0.75)} 0%, var(--bg) 340px)` }} />
       <header className="page-head">
-        <h1 className="greet"><img className="greet-logo" src="/logo.png" alt="HiMusic" width="34" height="34" />{greeting()}</h1>
+        <h1 className="greet"><img className="greet-logo" src="/logo.png" alt="HiMusic" width="34" height="34" /><span className="greet-text">{greeting()}</span></h1>
         <div className="head-actions head-icons">
           <button className="gear" onClick={() => settings.setOpen(true)} aria-label="Settings">
             <Icon name="settings" size={22} />
